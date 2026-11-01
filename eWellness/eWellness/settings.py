@@ -36,6 +36,7 @@ if IS_LOCAL:
         "http://localhost:8000",
         "http://127.0.0.1:3000",
         "http://127.0.0.1:8000",
+        "https://*.pythonanywhere.com",
         "https://*.vercel.run",
         "https://*.vusercontent.net",
         "https://*.v0.app",
@@ -202,6 +203,7 @@ GOOGLE_MAPS_API_KEY = env("GOOGLE_MAPS_API_KEY", "")
 OTP_RETURN_IN_RESPONSE = env_bool("OTP_RETURN_IN_RESPONSE", True)
 
 SITE_BASE_URL = env("SITE_BASE_URL", "http://localhost:8000")
+SITE_BASE_URL = env("SITE_BASE_URL", "https://divyam.pythonanywhere.com")
 
 # ---------------------------------------------------------------------------------------------
 # Email look and footer. Every email (customer and partner) reads these values, so change them
