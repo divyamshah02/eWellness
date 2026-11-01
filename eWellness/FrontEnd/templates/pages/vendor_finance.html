@@ -1,0 +1,30 @@
+{% extends 'layouts/vendor_page.html' %}
+{% load static %}
+
+{% block vcontent %}
+<div id="fin" data-summary="{% url 'vendor-finance-api-summary' %}" data-payouts="{% url 'vendor-finance-api-payouts' %}"
+     data-payout="{% url 'vendor-finance-api-payout' %}" data-earnings="{% url 'vendor-finance-api-earnings' %}"
+     data-detail-url="{% url 'vendor-appointment' 0 %}" data-profile-url="{% url 'vendor-profile' %}">
+  <div class="v-greeting"><h1>Finance</h1><p>Your earnings and payouts.</p></div>
+  <div id="fin-banner"></div>
+  <div id="fin-kpis" class="v-kpis"><div class="skeleton" style="height:92px"></div><div class="skeleton" style="height:92px"></div><div class="skeleton" style="height:92px"></div></div>
+
+  <div id="fin-tabs" class="chip-row v-tabs-scroll" role="tablist" aria-label="Finance views">
+    <button type="button" class="filter-chip is-active" data-view="payouts" role="tab" aria-selected="true">Payouts</button>
+    <button type="button" class="filter-chip" data-view="earnings" role="tab" aria-selected="false">Earnings</button>
+  </div>
+
+  <form id="fin-filters" class="v-filters" role="search" onsubmit="return false">
+    <input type="search" id="fl-q" placeholder="Search reference, UTR or patient" aria-label="Search" autocomplete="off">
+    <select id="fl-status" aria-label="Status"></select>
+    <input type="date" id="fl-from" aria-label="From date">
+    <input type="date" id="fl-to" aria-label="To date">
+  </form>
+
+  <div id="fin-total"></div>
+  <div id="fin-list" class="v-list" aria-live="polite"></div>
+  <div id="fin-pager" class="v-pager"></div>
+</div>
+{% endblock %}
+
+{% block vjs %}<script src="{% static 'js/ew-vendor-finance.js' %}"></script>{% endblock %}

@@ -1,0 +1,21 @@
+{% extends 'layouts/app_shell.html' %}
+{% load static %}
+
+{% block title %}My appointments | E-Wellness{% endblock %}
+{% block extra_css %}{{ block.super }}<link href="{% static 'css/ew-home.css' %}" rel="stylesheet"><link href="{% static 'css/ew-booking.css' %}" rel="stylesheet"><link href="{% static 'css/ew-account.css' %}" rel="stylesheet">{% endblock %}
+
+{% block content %}
+<div id="appts" data-url="{% url 'booking-api-appointments' %}" data-nearby-url="{% url 'customer-nearby' %}">
+  <header class="page-head">
+    <a class="back-btn" href="{% url 'customer-home' %}" aria-label="Back to home"><i class="bi bi-arrow-left"></i></a>
+    <div class="page-head__text"><h1>My appointments</h1><p>Track, reschedule or get help</p></div>
+  </header>
+  <div class="seg" role="tablist" aria-label="Appointment filter">
+    <button type="button" role="tab" class="is-active" data-bucket="upcoming" aria-selected="true">Upcoming</button>
+    <button type="button" role="tab" data-bucket="past" aria-selected="false">Past</button>
+  </div>
+  <div id="appts-list" class="appt-list" aria-live="polite"></div>
+</div>
+{% endblock %}
+
+{% block extra_js %}<script src="{% static 'js/ew-ui.js' %}"></script><script src="{% static 'js/ew-appointments.js' %}"></script>{% endblock %}

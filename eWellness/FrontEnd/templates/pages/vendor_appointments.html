@@ -1,0 +1,25 @@
+{% extends 'layouts/vendor_page.html' %}
+{% load static %}
+
+{% block vcontent %}
+<div id="appts" data-api="{% url 'vendor-appointment-api-list-appointments' %}" data-detail-url="{% url 'vendor-appointment' 0 %}">
+  <div class="v-greeting">
+    <h1>Appointments</h1>
+    <p>Accept new bookings, mark visits and submit reports.</p>
+  </div>
+
+  <div id="a-tabs" class="chip-row v-tabs-scroll" role="tablist" aria-label="Appointment status"></div>
+
+  <form id="a-filters" class="v-filters" role="search" onsubmit="return false">
+    <input type="search" id="f-q" placeholder="Search name, mobile, reference or test" aria-label="Search appointments" autocomplete="off">
+    <select id="f-category" aria-label="Service type"><option value="">All service types</option></select>
+    <input type="date" id="f-from" aria-label="From date">
+    <input type="date" id="f-to" aria-label="To date">
+  </form>
+
+  <div id="a-list" class="v-list" aria-live="polite"></div>
+  <div id="a-pager" class="v-pager"></div>
+</div>
+{% endblock %}
+
+{% block vjs %}<script src="{% static 'js/ew-vendor-appointments.js' %}"></script>{% endblock %}

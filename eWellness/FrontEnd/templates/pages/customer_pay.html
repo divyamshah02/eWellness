@@ -1,0 +1,65 @@
+{% extends 'layouts/app_shell.html' %}
+{% load static %}
+
+{% block title %}Payment | E-Wellness{% endblock %}
+{% block extra_css %}{{ block.super }}<link href="{% static 'css/ew-home.css' %}" rel="stylesheet"><link href="{% static 'css/ew-booking.css' %}" rel="stylesheet">{% endblock %}
+
+{% block content %}
+<div id="pay" class="pay-shell"
+     data-token="{{ token }}"
+     data-state="{{ summary.state }}"
+     data-seconds="{{ summary.seconds_left }}"
+     data-total="{{ summary.total }}"
+     data-order-url="{% url 'payment-api-create-order' %}"
+     data-verify-url="{% url 'payment-api-verify' %}"
+     data-test-url="{% url 'payment-api-test-pay' %}"
+     data-appointment-url="{% url 'customer-appointment' summary.appointment_id %}"
+     data-nearby-url="{% url 'customer-nearby' %}">
+
+  {% if summary.state == 'ready' %}
+  <section class="status-hero" aria-labelledby="pay-title">
+    <div class="status-hero__icon"><i class="bi bi-credit-card-2-front"></i></div>
+    <h1 id="pay-title">Complete your payment</h1>
+    <p>Booking {{ summary.reference }} is waiting for you</p>
+    <div class="countdown" role="timer" aria-live="off"><i class="bi bi-clock"></i><span id="pay-timer">--:--</span><span>left to pay</span></div>
+  </section>
+  {% elif summary.state == 'paid' %}
+  <section class="status-hero is-success" aria-labelledby="pay-title">
+    <div class="status-hero__icon"><i class="bi bi-check-lg"></i></div>
+    <h1 id="pay-title">Payment already received</h1>
+    <p>Booking {{ summary.reference }} is paid</p>
+  </section>
+  {% else %}
+  <section class="status-hero is-warn" aria-labelledby="pay-title">
+    <div class="status-hero__icon"><i class="bi bi-x-lg"></i></div>
+    <h1 id="pay-title">{% if summary.state == 'cancelled' %}This booking was cancelled{% else %}This payment link has expired{% endif %}</h1>
+    <p>{% if summary.state == 'cancelled' %}No payment is needed.{% else %}The slot was released. You can book again.{% endif %}</p>
+  </section>
+  {% endif %}
+
+  <section class="summary-card mt-3" aria-label="Payment summary">
+    <h2>{{ summary.vendor_name }}</h2>
+    <div class="summary-vendor">{{ summary.category }} &middot; {{ summary.patient_name }}</div>
+    {% for item in summary.items %}
+    <div class="summary-line"><span>{{ item.name }}</span><span>&#8377;{{ item.price|floatformat:"-2" }}</span></div>
+    {% endfor %}
+    {% if summary.gst %}<div class="summary-line"><span>GST</span><span>&#8377;{{ summary.gst|floatformat:"-2" }}</span></div>{% endif %}
+    <div class="summary-line is-total"><span>Total</span><span>&#8377;{{ summary.total|floatformat:"-2" }}</span></div>
+    <div class="summary-when"><i class="bi bi-calendar-check"></i><span>{{ summary.date_label }}, {{ summary.time }}</span></div>
+  </section>
+
+  <div class="pay-actions">
+    {% if summary.state == 'ready' %}
+      {% if summary.test_mode %}<div class="test-banner"><i class="bi bi-wrench-adjustable me-1"></i>Test mode. No real money is charged and the payment is simulated.</div>{% endif %}
+      <button class="btn btn-ew btn-ew-lg" type="button" id="pay-now"><i class="bi bi-lock-fill me-2"></i>Pay &#8377;{{ summary.total|floatformat:"-2" }}</button>
+      <div class="secure-note"><i class="bi bi-shield-check"></i>Secure payment powered by Razorpay</div>
+    {% elif summary.state == 'paid' %}
+      <a class="btn btn-ew btn-ew-lg" href="{% url 'customer-appointment' summary.appointment_id %}">View appointment</a>
+    {% else %}
+      <a class="btn btn-ew btn-ew-lg" href="{% url 'customer-nearby' %}">Book again</a>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}<script src="{% static 'js/ew-ui.js' %}"></script><script src="{% static 'js/ew-pay.js' %}"></script>{% endblock %}

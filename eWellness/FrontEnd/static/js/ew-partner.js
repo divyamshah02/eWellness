@@ -1,0 +1,199 @@
+(function () {
+  'use strict';
+
+  const root = document.getElementById('partner');
+  if (!root) return;
+
+  const body = document.getElementById('partner-body');
+  const title = document.getElementById('partner-title');
+  const bar = document.getElementById('cart-bar');
+  const esc = EW.esc;
+
+  const state = {
+    vendor: null, services: [], types: {}, allowMultiple: true,
+    type: '', q: '', selected: new Map(), timer: null, seq: 0, shell: false,
+  };
+
+  const initial = (EW.param('s') || '').split(',').filter(Boolean).map(Number);
+
+  function hero(v) {
+    const meta = [];
+    if (v.distance_km != null) meta.push('<span><i class="bi bi-geo-alt-fill"></i> ' + EW.km(v.distance_km) + ' away</span>');
+    String(v.accreditations || '').split(',').map(function (a) { return a.trim(); }).filter(Boolean).slice(0, 3)
+      .forEach(function (a) { meta.push('<span>' + esc(a) + '</span>'); });
+    if (v.cashless_available) meta.push('<span>Cashless</span>');
+    if (v.emergency_available) meta.push('<span>24x7 emergency</span>');
+    return '<section class="partner-hero"><img src="' + esc(v.cover) + '" alt="">' +
+      '<div class="partner-hero__body"><span class="partner-hero__type">' + esc(v.category_label) + '</span>' +
+      '<h2>' + esc(v.name) + '</h2><div class="partner-hero__meta">' + meta.join('') + '</div></div></section>';
+  }
+
+  function info(v) {
+    const rows = [];
+    if (v.address) rows.push('<div class="partner-info__row"><i class="bi bi-geo-alt"></i><span>' + esc(v.address) + '</span></div>');
+    if (v.description) rows.push('<div class="partner-info__row"><i class="bi bi-info-circle"></i><span>' + esc(v.description) + '</span></div>');
+    const actions = [];
+    if (v.contact_number) actions.push('<a class="btn btn-ew-outline btn" href="tel:' + esc(v.contact_number) + '"><i class="bi bi-telephone-fill me-1"></i>Call</a>');
+    actions.push('<a class="btn btn-ew-outline btn" href="' + esc(EW.directionsUrl(v)) + '" target="_blank" rel="noopener"><i class="bi bi-sign-turn-right-fill me-1"></i>Directions</a>');
+    return '<aside class="partner-info">' + rows.join('') + '<div class="partner-info__actions">' + actions.join('') + '</div></aside>';
+  }
+
+  function shell() {
+    const v = state.vendor;
+    title.textContent = v.name;
+    document.title = v.name + ' | E-Wellness';
+    body.innerHTML = hero(v) +
+      '<div class="partner-layout mt-3">' + info(v) +
+      '<section aria-label="Services">' +
+      '<label class="ew-field" for="svc-q"><i class="bi bi-search"></i><input id="svc-q" type="search" autocomplete="off" placeholder="Search tests and packages"></label>' +
+      '<div class="chip-row" id="svc-types" role="group" aria-label="Filter by type"></div>' +
+      '<div class="svc-list" id="svc-list" aria-live="polite"></div></section></div>';
+    state.shell = true;
+
+    document.getElementById('svc-q').addEventListener('input', function (e) {
+      clearTimeout(state.timer);
+      const value = e.target.value.trim();
+      state.timer = setTimeout(function () { state.q = value; load(); }, 250);
+    });
+    document.getElementById('svc-types').addEventListener('click', function (e) {
+      const btn = e.target.closest('.filter-chip');
+      if (!btn) return;
+      state.type = btn.dataset.type;
+      renderTypes();
+      load();
+    });
+    document.getElementById('svc-list').addEventListener('click', onListClick);
+    document.getElementById('svc-list').addEventListener('keydown', function (e) {
+      if (e.target.matches('.svc-item') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggle(Number(e.target.dataset.id)); }
+    });
+  }
+
+  function renderTypes() {
+    const holder = document.getElementById('svc-types');
+    const entries = Object.keys(state.types);
+    if (entries.length < 2) { holder.hidden = true; return; }
+    holder.hidden = false;
+    const all = [{ key: '', label: 'All' }].concat(entries.map(function (k) { return { key: k, label: state.types[k].label + ' (' + state.types[k].count + ')' }; }));
+    holder.innerHTML = all.map(function (t) {
+      return '<button type="button" class="filter-chip' + (t.key === state.type ? ' is-active' : '') + '" data-type="' + esc(t.key) + '">' + esc(t.label) + '</button>';
+    }).join('');
+  }
+
+  function serviceCard(s) {
+    const tags = [];
+    if (s.home_collection) tags.push('<span>Home collection</span>');
+    if (s.fasting_required) tags.push('<span>Fasting required</span>');
+    if (s.report_tat_hours) tags.push('<span>Report in ' + (s.report_tat_hours >= 24 ? Math.round(s.report_tat_hours / 24) + ' day' + (s.report_tat_hours >= 48 ? 's' : '') : s.report_tat_hours + ' hrs') + '</span>');
+    tags.push('<span>' + esc(s.service_type_label) + '</span>');
+
+    const hasMore = s.description || s.preparation || (s.includes && s.includes.length);
+    let more = '';
+    if (hasMore) {
+      more = '<div class="svc-item__more" hidden>' + (s.description ? '<div>' + esc(s.description) + '</div>' : '') +
+        (s.includes && s.includes.length ? '<ul>' + s.includes.slice(0, 12).map(function (i) { return '<li>' + esc(i) + '</li>'; }).join('') + '</ul>' : '') +
+        (s.preparation ? '<div class="mt-2"><b>Preparation:</b> ' + esc(s.preparation) + '</div>' : '') + '</div>';
+    }
+    const selected = state.selected.has(s.id);
+    return '<article class="svc-item' + (selected ? ' is-selected' : '') + '" data-id="' + s.id + '" role="checkbox" aria-checked="' + selected + '" tabindex="0">' +
+      '<span class="svc-item__check" aria-hidden="true"><i class="bi bi-check-lg"></i></span>' +
+      '<div class="svc-item__body"><strong>' + esc(s.name) + '</strong><div class="svc-item__tags">' + tags.join('') + '</div>' +
+      (hasMore ? '<button type="button" class="link-btn" data-more aria-expanded="false">View details</button>' : '') + more + '</div>' +
+      '<div class="svc-item__price">' + (s.mrp ? '<span class="price-mrp">' + EW.rupee(s.mrp) + '</span>' : '') +
+      '<span class="price">' + EW.rupee(s.price) + '</span>' +
+      (s.discount_percent ? '<span class="price-off">' + s.discount_percent + '% off</span>' : '') + '</div></article>';
+  }
+
+  function renderList() {
+    const list = document.getElementById('svc-list');
+    if (!state.services.length) {
+      const v = state.vendor;
+      const message = v.is_ipd_hospital
+        ? 'This is an IPD hospital. Call the hospital for admission and treatment enquiries.'
+        : (state.q || state.type ? 'Nothing matches your filter.' : 'No services are available for booking right now.');
+      list.innerHTML = '<div class="empty-state"><i class="bi bi-clipboard2-pulse"></i>' + esc(message) +
+        (v.is_ipd_hospital && v.contact_number ? '<br><a class="btn btn-ew" href="tel:' + esc(v.contact_number) + '"><i class="bi bi-telephone-fill me-1"></i>Call hospital</a>' : '') + '</div>';
+      return;
+    }
+    list.innerHTML = state.services.map(serviceCard).join('');
+  }
+
+  function toggle(id) {
+    const s = state.services.find(function (x) { return x.id === id; }) || state.selected.get(id);
+    if (!s) return;
+    if (state.selected.has(id)) {
+      state.selected.delete(id);
+    } else {
+      if (!state.allowMultiple) state.selected.clear();
+      state.selected.set(id, s);
+    }
+    renderList();
+    renderCart();
+  }
+
+  function onListClick(e) {
+    const more = e.target.closest('[data-more]');
+    if (more) {
+      const panel = more.parentElement.querySelector('.svc-item__more');
+      panel.hidden = !panel.hidden;
+      more.setAttribute('aria-expanded', String(!panel.hidden));
+      more.textContent = panel.hidden ? 'View details' : 'Hide details';
+      return;
+    }
+    const item = e.target.closest('.svc-item');
+    if (item) toggle(Number(item.dataset.id));
+  }
+
+  function renderCart() {
+    const items = Array.from(state.selected.values());
+    const total = items.reduce(function (sum, s) { return sum + Number(s.price || 0); }, 0);
+    document.getElementById('cart-count').textContent = items.length + (items.length === 1 ? ' service selected' : ' services selected');
+    document.getElementById('cart-total').textContent = EW.rupee(total);
+    bar.classList.toggle('is-visible', items.length > 0);
+  }
+
+  document.getElementById('cart-continue').addEventListener('click', function () {
+    const ids = Array.from(state.selected.keys());
+    if (!ids.length) return;
+    window.location.href = root.dataset.bookUrl + '?s=' + ids.join(',');
+  });
+
+  async function load() {
+    const seq = ++state.seq;
+    const params = new URLSearchParams({ vendor_id: root.dataset.vendorId });
+    if (state.q) params.set('q', state.q);
+    if (state.type) params.set('type', state.type);
+    try {
+      const res = await fetch(root.dataset.url + '?' + params.toString(), { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+      const json = await res.json();
+      if (seq !== state.seq) return;
+      if (!res.ok || json.success === false) throw new Error(json.error || 'Could not load this partner.');
+      const data = json.data;
+      state.vendor = data.vendor;
+      state.services = data.services;
+      state.allowMultiple = data.allow_multiple;
+      if (!state.shell) {
+        state.types = data.types;
+        initial.forEach(function (id) {
+          const s = data.services.find(function (x) { return x.id === id; });
+          if (s && (state.allowMultiple || !state.selected.size)) state.selected.set(id, s);
+        });
+        shell();
+        renderTypes();
+      }
+      renderList();
+      renderCart();
+    } catch (err) {
+      if (seq !== state.seq) return;
+      const message = esc(err.message || 'Could not load this partner.');
+      if (!state.shell) {
+        title.textContent = 'Partner not found';
+        body.innerHTML = '<div class="empty-state"><i class="bi bi-emoji-frown"></i>' + message +
+          '<br><a class="btn btn-ew" href="' + root.dataset.nearbyUrl + '">Browse partners</a></div>';
+      } else {
+        EW.toast(err.message || 'Could not load services.');
+      }
+    }
+  }
+
+  load();
+})();

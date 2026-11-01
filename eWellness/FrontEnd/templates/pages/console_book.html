@@ -1,0 +1,11 @@
+{% extends 'layouts/console_page.html' %}
+{% load static %}
+
+{% block ccontent %}
+<div id="page" data-api="console-booking-api" data-appointments-url="{% url 'staff-appointments' %}">
+  <ol class="b-steps" id="b-steps" aria-label="Booking steps"></ol>
+  <div id="b-stage"></div>
+</div>
+{% endblock %}
+
+{% block cjs %}<script src="{% static 'js/ew-console-book.js' %}"></script>{% endblock %}

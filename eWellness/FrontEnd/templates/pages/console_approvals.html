@@ -1,0 +1,22 @@
+{% extends 'layouts/console_page.html' %}
+{% load static %}
+
+{% block ccontent %}
+<div id="page" data-api="console-approval-api" data-vendor-api="console-vendor-api">
+  <div class="c-note">Anything a vendor or third party uploads through the API stays here and is <b>not visible to customers</b> until you approve it. Approving an edit to an existing test applies the new price or details at that moment.</div>
+  <div id="counts"></div>
+  <div class="c-tabs" id="tabs" role="tablist" aria-label="Approval queues">
+    <button type="button" class="c-tab is-active" data-tab="batches" role="tab">Upload batches</button>
+    <button type="button" class="c-tab" data-tab="tests" role="tab">Tests waiting</button>
+    <button type="button" class="c-tab" data-tab="vendors" role="tab">Vendors waiting</button>
+  </div>
+  <form class="c-filters" id="filters" role="search"></form>
+  <section class="c-card">
+    <div class="c-card__head"><h2 id="list-title">Queue</h2><div class="d-flex gap-2 flex-wrap" id="actions"></div></div>
+    <div id="list"><div class="skeleton" style="height:240px;border-radius:14px"></div></div>
+    <div id="pager"></div>
+  </section>
+</div>
+{% endblock %}
+
+{% block cjs %}<script src="{% static 'js/ew-console-approvals.js' %}"></script>{% endblock %}

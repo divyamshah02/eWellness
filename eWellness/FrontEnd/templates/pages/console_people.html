@@ -1,0 +1,19 @@
+{% extends 'layouts/console_page.html' %}
+{% load static %}
+
+{% block ccontent %}
+<div id="page" data-api="console-people-api" data-vendors-url="{% url 'staff-vendors' %}">
+  <div id="counts"></div>
+  <form class="c-filters" id="filters" role="search"></form>
+  <section class="c-card">
+    <div class="c-card__head">
+      <h2 id="list-title">People</h2>
+      <div class="d-flex gap-2 flex-wrap" id="actions"></div>
+    </div>
+    <div id="list"><div class="skeleton" style="height:240px;border-radius:14px"></div></div>
+    <div id="pager"></div>
+  </section>
+</div>
+{% endblock %}
+
+{% block cjs %}<script src="{% static 'js/ew-console-people.js' %}"></script>{% endblock %}

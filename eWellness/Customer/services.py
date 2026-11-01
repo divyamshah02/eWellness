@@ -1,0 +1,338 @@
+import math
+from decimal import Decimal
+
+from django.db.models import Min, Q
+from django.templatetags.static import static
+from django.utils import timezone
+
+from Appointment.models import Appointment
+from Catalog.models import VendorService
+from Core.models import PlatformSetting, ServiceCategory
+from Events.models import Event
+from Vendor.models import Vendor
+
+SESSION_LOCATION_KEY = 'ew_location'
+
+AHMEDABAD_CENTER = (23.0225, 72.5714)
+
+# Quick picks for the location sheet. Google Places search replaces free typing in the booking flow.
+POPULAR_AREAS = [
+    {'name': 'Navrangpura', 'lat': 23.0395, 'lng': 72.5617},
+    {'name': 'Satellite', 'lat': 23.0262, 'lng': 72.5846},
+    {'name': 'Bodakdev', 'lat': 23.0420, 'lng': 72.5130},
+    {'name': 'Vastrapur', 'lat': 23.0368, 'lng': 72.5286},
+    {'name': 'Thaltej', 'lat': 23.0515, 'lng': 72.5048},
+    {'name': 'Prahlad Nagar', 'lat': 23.0131, 'lng': 72.5113},
+    {'name': 'SG Highway', 'lat': 23.0735, 'lng': 72.5189},
+    {'name': 'Maninagar', 'lat': 22.9985, 'lng': 72.6008},
+    {'name': 'Paldi', 'lat': 23.0107, 'lng': 72.5608},
+    {'name': 'Naranpura', 'lat': 23.0562, 'lng': 72.5598},
+    {'name': 'Gota', 'lat': 23.0985, 'lng': 72.5453},
+    {'name': 'Bopal', 'lat': 23.0325, 'lng': 72.4660},
+]
+
+UPCOMING_STATUSES = ['pending_payment', 'awaiting_vendor', 'confirmed', 'reschedule_pending']
+
+COVER_BY_VENDOR_CATEGORY = {
+    'hospital': 'hospital',
+    'clinic': 'clinic',
+    'diagnostic_centre': 'diagnostic_centre',
+    'dental_clinic': 'dental_clinic',
+    'eye_care_centre': 'eye_care_centre',
+}
+BANNER_BY_EVENT_TYPE = {'yoga': 'yoga', 'webinar': 'webinar'}
+
+
+def haversine_km(lat1, lng1, lat2, lng2):
+    radius = 6371.0
+    d_lat = math.radians(lat2 - lat1)
+    d_lng = math.radians(lng2 - lng1)
+    a = math.sin(d_lat / 2) ** 2 + math.cos(math.radians(lat1)) * math.cos(math.radians(lat2)) * math.sin(d_lng / 2) ** 2
+    return radius * 2 * math.asin(math.sqrt(a))
+
+
+# ---------------------------------------------------------------- location (kept in the session)
+
+def label_for_coordinates(lat, lng):
+    nearest = min(POPULAR_AREAS, key=lambda a: haversine_km(lat, lng, a['lat'], a['lng']))
+    if haversine_km(lat, lng, nearest['lat'], nearest['lng']) <= 4:
+        return f"{nearest['name']}, Ahmedabad"
+    if haversine_km(lat, lng, *AHMEDABAD_CENTER) <= 40:
+        return 'Ahmedabad'
+    return 'Current location'
+
+
+def get_session_location(request):
+    return request.session.get(SESSION_LOCATION_KEY)
+
+
+def save_session_location(request, lat, lng, label='', source='gps'):
+    location = {
+        'lat': round(float(lat), 6),
+        'lng': round(float(lng), 6),
+        'label': (label or '').strip() or label_for_coordinates(lat, lng),
+        'source': source,
+    }
+    request.session[SESSION_LOCATION_KEY] = location
+    return location
+
+
+# ---------------------------------------------------------------- serializers
+
+def _money(value):
+    if value is None:
+        return None
+    value = Decimal(value)
+    return int(value) if value == value.to_integral_value() else float(value)
+
+
+def serialize_category(category):
+    return {
+        'id': category.id,
+        'code': category.code,
+        'name': category.name,
+        'description': category.short_description,
+        'icon': category.icon,
+        'is_bookable': category.is_bookable,
+    }
+
+
+def serialize_vendor(vendor, origin=None):
+    distance = None
+    if origin and vendor.latitude is not None and vendor.longitude is not None:
+        distance = round(haversine_km(origin[0], origin[1], float(vendor.latitude), float(vendor.longitude)), 1)
+    cover_key = COVER_BY_VENDOR_CATEGORY.get(vendor.category, 'clinic')
+    min_price = getattr(vendor, 'min_price', None)
+    return {
+        'id': vendor.id,
+        'name': vendor.name,
+        'category': vendor.category,
+        'category_label': vendor.get_category_display(),
+        'area': vendor.landmark or vendor.address_line2 or vendor.city,
+        'city': vendor.city,
+        'distance_km': distance,
+        'min_price': _money(min_price),
+        'is_ipd_hospital': vendor.is_ipd_hospital,
+        'emergency_available': vendor.emergency_available,
+        'cashless_available': vendor.cashless_available,
+        'accreditations': vendor.accreditations,
+        'cover': static(f'img/covers/{cover_key}.png'),
+        'service_categories': [{'code': c.code, 'name': c.name} for c in vendor.service_categories.all()],
+    }
+
+
+def serialize_service(service, origin=None):
+    vendor = service.vendor
+    distance = None
+    if origin and vendor.latitude is not None and vendor.longitude is not None:
+        distance = round(haversine_km(origin[0], origin[1], float(vendor.latitude), float(vendor.longitude)), 1)
+    price = service.customer_price
+    discount = 0
+    if service.mrp and price and service.mrp > price:
+        discount = int(round((service.mrp - price) / service.mrp * 100))
+    return {
+        'id': service.id,
+        'name': service.name,
+        'service_type': service.service_type,
+        'service_type_label': service.get_service_type_display(),
+        'vendor_id': vendor.id,
+        'vendor_name': vendor.name,
+        'area': vendor.landmark or vendor.address_line2 or vendor.city,
+        'distance_km': distance,
+        'mrp': _money(service.mrp) if discount else None,
+        'price': _money(price),
+        'discount_percent': discount,
+        'fasting_required': service.fasting_required,
+        'home_collection': service.home_collection_available,
+        'report_tat_hours': service.report_tat_hours,
+        'category': service.service_category.name,
+        'is_featured': service.is_featured,
+    }
+
+
+def serialize_event(event):
+    start = timezone.localtime(event.start_datetime)
+    banner_key = BANNER_BY_EVENT_TYPE.get(event.event_type, 'health_camp')
+    return {
+        'id': event.id,
+        'title': event.title,
+        'event_type': event.event_type,
+        'event_type_label': event.get_event_type_display(),
+        'mode': event.mode,
+        'mode_label': event.get_mode_display(),
+        'day': start.strftime('%d'),
+        'month': start.strftime('%b').upper(),
+        'weekday': start.strftime('%a'),
+        'time': start.strftime('%I:%M %p').lstrip('0'),
+        'venue': event.venue_name or ('Online' if event.mode == 'online' else event.city),
+        'city': event.city,
+        'is_paid': event.is_paid,
+        'price': _money(event.price) if event.is_paid else 0,
+        'capacity': event.capacity,
+        'banner': static(f'img/events/{banner_key}.png'),
+    }
+
+
+def serialize_appointment(appointment):
+    return {
+        'id': appointment.id,
+        'reference': appointment.reference_number,
+        'vendor_name': appointment.vendor.name,
+        'service_category': appointment.service_category.name,
+        'patient_name': appointment.patient_name,
+        'date': appointment.scheduled_date.isoformat(),
+        'day': appointment.scheduled_date.strftime('%d'),
+        'month': appointment.scheduled_date.strftime('%b').upper(),
+        'weekday': appointment.scheduled_date.strftime('%A'),
+        'time': appointment.start_time.strftime('%I:%M %p').lstrip('0'),
+        'status': appointment.status,
+        'status_label': appointment.get_status_display(),
+        'needs_payment': appointment.status == 'pending_payment',
+    }
+
+
+# ---------------------------------------------------------------- queries
+
+def _live_vendors():
+    live_service = Q(services__status='approved', services__active=True)
+    return (
+        Vendor.objects.filter(active=True, approval_status='approved')
+        .exclude(latitude__isnull=True).exclude(longitude__isnull=True)
+        .annotate(min_price=Min('services__customer_price', filter=live_service))
+        .prefetch_related('service_categories')
+    )
+
+
+def nearby_vendors(origin, radius_km, limit=None, category_code=None):
+    lat, lng = origin
+    lat_delta = radius_km / 111.0
+    lng_delta = radius_km / (111.0 * max(math.cos(math.radians(lat)), 0.2))
+    queryset = _live_vendors().filter(
+        latitude__gte=lat - lat_delta, latitude__lte=lat + lat_delta,
+        longitude__gte=lng - lng_delta, longitude__lte=lng + lng_delta,
+    )
+    if category_code:
+        queryset = queryset.filter(service_categories__code=category_code)
+
+    ranked = []
+    for vendor in queryset:
+        distance = haversine_km(lat, lng, float(vendor.latitude), float(vendor.longitude))
+        if distance <= radius_km:
+            ranked.append((distance, vendor))
+    ranked.sort(key=lambda pair: (pair[0], pair[1].display_order))
+    vendors = [vendor for _, vendor in ranked]
+    return vendors[:limit] if limit else vendors
+
+
+def serialize_profile(user):
+    config = PlatformSetting.get_solo()
+    counts = Appointment.objects.filter(customer=user)
+    return {
+        'first_name': user.first_name, 'last_name': user.last_name, 'full_name': user.full_name,
+        'email': user.email, 'mobile': user.contact_number, 'customer_id': user.user_id,
+        'initial': (user.first_name or 'U')[:1].upper(),
+        'member_since': user.created_at.strftime('%b %Y'),
+        'upcoming_count': counts.filter(status__in=UPCOMING_STATUSES, scheduled_date__gte=timezone.localdate()).count(),
+        'total_count': counts.exclude(status__in=['pending_payment', 'expired']).count(),
+        'support': {'phone': config.support_phone, 'whatsapp': config.support_whatsapp, 'email': config.support_email},
+    }
+
+
+def update_profile(user, first_name, last_name, email):
+    user.first_name, user.last_name, user.email = first_name.strip(), last_name.strip(), email.strip()
+    user.save(update_fields=['first_name', 'last_name', 'email', 'updated_at'])
+    return serialize_profile(user)
+
+
+def list_events():
+    events = Event.objects.filter(active=True, status='published', end_datetime__gte=timezone.now()).order_by('start_datetime')[:30]
+    config = PlatformSetting.get_solo()
+    return {
+        'events': [serialize_event(e) for e in events],
+        'support': {'phone': config.support_phone, 'whatsapp': config.support_whatsapp, 'email': config.support_email},
+    }
+
+
+def build_overview(request):
+    user = request.user
+    config = PlatformSetting.get_solo()
+    location = get_session_location(request)
+    categories = [serialize_category(c) for c in ServiceCategory.objects.filter(active=True).order_by('display_order', 'name')]
+
+    upcoming = (
+        Appointment.objects.filter(customer=user, status__in=UPCOMING_STATUSES, scheduled_date__gte=timezone.localdate())
+        .select_related('vendor', 'service_category').order_by('scheduled_date', 'start_time').first()
+    )
+    events = Event.objects.filter(active=True, status='published', end_datetime__gte=timezone.now()).order_by('start_datetime')[:8]
+
+    payload = {
+        'needs_location': location is None,
+        'location': location,
+        'radius_km': config.nearby_search_radius_km,
+        'categories': categories,
+        'vendors': [],
+        'services': [],
+        'events': [serialize_event(e) for e in events],
+        'upcoming_appointment': serialize_appointment(upcoming) if upcoming else None,
+        'support': {'phone': config.support_phone, 'whatsapp': config.support_whatsapp},
+    }
+    if location is None:
+        return payload
+
+    origin = (location['lat'], location['lng'])
+    vendors = nearby_vendors(origin, config.nearby_search_radius_km, limit=12)
+    payload['vendors'] = [serialize_vendor(v, origin) for v in vendors]
+
+    if vendors:
+        services = (
+            VendorService.objects.filter(vendor__in=vendors, status='approved', active=True)
+            .select_related('vendor', 'service_category')
+            .order_by('-is_featured', 'display_order', 'customer_price')[:40]
+        )
+        distances = {v.id: haversine_km(origin[0], origin[1], float(v.latitude), float(v.longitude)) for v in vendors}
+        picked, seen_vendors = [], {}
+        for service in sorted(services, key=lambda s: (not s.is_featured, distances[s.vendor_id])):
+            if seen_vendors.get(service.vendor_id, 0) >= 2:
+                continue
+            seen_vendors[service.vendor_id] = seen_vendors.get(service.vendor_id, 0) + 1
+            picked.append(serialize_service(service, origin))
+            if len(picked) >= 8:
+                break
+        payload['services'] = picked
+    return payload
+
+
+def search(request, query):
+    query = (query or '').strip()
+    if len(query) < 2:
+        return {'query': query, 'results': []}
+
+    location = get_session_location(request)
+    origin = (location['lat'], location['lng']) if location else None
+
+    vendors = (
+        _live_vendors().filter(
+            Q(name__icontains=query) | Q(landmark__icontains=query) | Q(address_line2__icontains=query) | Q(city__icontains=query)
+        ).order_by('display_order', 'name')[:5]
+    )
+    services = (
+        VendorService.objects.filter(status='approved', active=True, vendor__active=True, vendor__approval_status='approved', name__icontains=query)
+        .select_related('vendor', 'service_category').order_by('customer_price')[:20]
+    )
+
+    results = []
+    for vendor in vendors:
+        item = serialize_vendor(vendor, origin)
+        results.append({
+            'type': 'vendor', 'id': item['id'], 'vendor_id': item['id'], 'title': item['name'],
+            'subtitle': f"{item['category_label']} \u00b7 {item['area']}", 'distance_km': item['distance_km'], 'price': None,
+        })
+    for service in services:
+        item = serialize_service(service, origin)
+        results.append({
+            'type': 'service', 'id': item['id'], 'vendor_id': item['vendor_id'], 'title': item['name'],
+            'subtitle': f"{item['vendor_name']} \u00b7 {item['area']}", 'distance_km': item['distance_km'], 'price': item['price'],
+        })
+    if origin:
+        results.sort(key=lambda r: (r['distance_km'] is None, r['distance_km'] or 0))
+    return {'query': query, 'results': results[:12]}

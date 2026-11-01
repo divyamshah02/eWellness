@@ -1,0 +1,19 @@
+{% extends 'layouts/console_page.html' %}
+{% load static %}
+
+{% block ccontent %}
+<div id="page" data-api="console-partner-api" data-vendor-api="console-vendor-api" data-vendors-url="{% url 'staff-vendors' %}" data-approvals-url="{% url 'staff-approvals' %}">
+  <div class="c-note">A third party is a company that sends vendors and tests to us through the API. Each one has its own API keys, and the vendors it brings are listed under it.</div>
+  <div id="counts"></div>
+  <form class="c-filters" id="filters" role="search"></form>
+  <section class="c-card">
+    <div class="c-card__head"><h2 id="list-title">Third parties</h2><div class="d-flex gap-2 flex-wrap" id="actions"></div></div>
+    <div id="list"><div class="skeleton" style="height:200px;border-radius:14px"></div></div>
+  </section>
+</div>
+{% endblock %}
+
+{% block cjs %}
+<script src="{% static 'js/ew-console-keys.js' %}"></script>
+<script src="{% static 'js/ew-console-partners.js' %}"></script>
+{% endblock %}

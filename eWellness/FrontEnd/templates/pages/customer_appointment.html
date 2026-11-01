@@ -1,0 +1,40 @@
+{% extends 'layouts/app_shell.html' %}
+{% load static %}
+
+{% block title %}Appointment | E-Wellness{% endblock %}
+{% block extra_css %}{{ block.super }}<link href="{% static 'css/ew-home.css' %}" rel="stylesheet"><link href="{% static 'css/ew-booking.css' %}" rel="stylesheet"><link href="{% static 'css/ew-account.css' %}" rel="stylesheet">{% endblock %}
+
+{% block content %}
+<div id="appt"
+     data-id="{{ object_id }}"
+     data-url="{% url 'booking-api-appointment' %}"
+     data-schedule-url="{% url 'booking-api-schedule' %}"
+     data-reschedule-url="{% url 'booking-api-reschedule' %}"
+     data-home-url="{% url 'customer-home' %}"
+     data-paid="{{ request.GET.paid }}">
+  <header class="page-head">
+    <a class="back-btn" href="{% url 'customer-appointments' %}" aria-label="Back to my appointments"><i class="bi bi-arrow-left"></i></a>
+    <div class="page-head__text"><h1>Appointment</h1><p id="appt-ref">Loading</p></div>
+  </header>
+  <div id="appt-body">
+    <div class="skeleton" style="height:190px"></div>
+    <div class="skeleton mt-3" style="height:160px"></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block overlays %}
+<div class="offcanvas offcanvas-bottom ew-sheet location-sheet" tabindex="-1" id="resched-sheet" aria-labelledby="resched-title" data-bs-backdrop="true">
+  <div class="offcanvas-body">
+    <button type="button" class="sheet-close" data-bs-dismiss="offcanvas" aria-label="Close"><i class="bi bi-x-lg"></i></button>
+    <span class="account-sheet__grip" aria-hidden="true"></span>
+    <h2 id="resched-title" class="location-sheet__title">Reschedule appointment</h2>
+    <p class="text-muted">Pick a new date and time.</p>
+    <div class="date-strip" id="rs-dates" role="group" aria-label="Date"></div>
+    <div id="rs-slots" class="mt-2" aria-live="polite"></div>
+    <button class="btn btn-ew btn-ew-lg w-100 mt-3" type="button" id="rs-confirm" disabled>Confirm new time</button>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}<script src="{% static 'js/ew-ui.js' %}"></script><script src="{% static 'js/ew-appointment.js' %}"></script>{% endblock %}

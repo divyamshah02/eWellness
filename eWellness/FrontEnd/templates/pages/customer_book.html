@@ -1,0 +1,98 @@
+{% extends 'layouts/app_shell.html' %}
+{% load static %}
+
+{% block title %}Book appointment | E-Wellness{% endblock %}
+{% block extra_css %}{{ block.super }}<link href="{% static 'css/ew-home.css' %}" rel="stylesheet"><link href="{% static 'css/ew-booking.css' %}" rel="stylesheet">{% endblock %}
+
+{% block content %}
+<div id="book" class="has-cart-bar"
+     data-vendor-id="{{ object_id }}"
+     data-partner-url="{% url 'customer-partner' object_id %}"
+     data-vendor-url="{% url 'booking-api-vendor' %}"
+     data-quote-url="{% url 'booking-api-quote' %}"
+     data-schedule-url="{% url 'booking-api-schedule' %}"
+     data-create-url="{% url 'booking-api-create-booking' %}"
+     data-name="{{ user.full_name|default:'' }}"
+     data-mobile="{{ user.contact_number|default:'' }}">
+
+  <header class="page-head">
+    <a class="back-btn" id="book-back" href="{% url 'customer-partner' object_id %}" aria-label="Go back"><i class="bi bi-arrow-left"></i></a>
+    <div class="page-head__text">
+      <h1>Book appointment</h1>
+      <p id="book-sub">Loading</p>
+    </div>
+  </header>
+
+  <ol class="stepper list-unstyled" aria-label="Booking steps">
+    <li class="stepper__item is-active" data-step="1"><b>1</b><span>Date &amp; time</span></li>
+    <li class="stepper__item" data-step="2"><b>2</b><span>Patient</span></li>
+    <li class="stepper__item" data-step="3"><b>3</b><span>Review</span></li>
+  </ol>
+
+  <div class="book-layout">
+    <div>
+      <section class="panel" id="step-1" aria-labelledby="step-1-title">
+        <h2 id="step-1-title">Choose a date and time</h2>
+        <p class="panel__sub">Slots are held for you once you confirm.</p>
+        <div class="date-strip" id="date-strip" role="group" aria-label="Date"></div>
+        <div id="slot-area" class="mt-2" aria-live="polite"></div>
+      </section>
+
+      <section class="panel" id="step-2" aria-labelledby="step-2-title" hidden>
+        <h2 id="step-2-title">Who is this for?</h2>
+        <div class="seg mb-3" role="group" aria-label="Patient">
+          <button type="button" class="is-active" data-who="self">Myself</button>
+          <button type="button" data-who="other">Someone else</button>
+        </div>
+        <div class="form-grid">
+          <div>
+            <label class="form-label" for="p-name">Patient name</label>
+            <label class="ew-field" for="p-name"><i class="bi bi-person"></i><input id="p-name" type="text" autocomplete="name" maxlength="150" placeholder="Full name"></label>
+          </div>
+          <div class="form-grid form-grid--2">
+            <div>
+              <label class="form-label" for="p-age">Age</label>
+              <label class="ew-field" for="p-age"><i class="bi bi-calendar3"></i><input id="p-age" type="number" inputmode="numeric" min="0" max="120" placeholder="Years"></label>
+            </div>
+            <div>
+              <span class="form-label d-block">Gender</span>
+              <div class="seg" id="p-gender" role="group" aria-label="Gender">
+                <button type="button" data-gender="male">Male</button>
+                <button type="button" data-gender="female">Female</button>
+                <button type="button" data-gender="other">Other</button>
+              </div>
+            </div>
+          </div>
+          <div>
+            <label class="form-label" for="p-mobile">Mobile number</label>
+            <label class="ew-field" for="p-mobile"><i class="bi bi-telephone"></i><input id="p-mobile" type="tel" inputmode="tel" autocomplete="tel" maxlength="15" placeholder="10-digit mobile"></label>
+          </div>
+          <div>
+            <label class="form-label" for="p-notes">Notes for the partner <span class="text-muted fw-normal">(optional)</span></label>
+            <textarea id="p-notes" class="form-control" rows="3" maxlength="500" placeholder="Any health condition or request they should know"></textarea>
+          </div>
+        </div>
+        <div class="field-error" id="step-2-error" role="alert" hidden></div>
+      </section>
+
+      <section class="panel" id="step-3" aria-labelledby="step-3-title" hidden>
+        <h2 id="step-3-title">Review and confirm</h2>
+        <div class="detail-list" id="review-list"></div>
+        <div class="notice" id="review-fasting" hidden><i class="bi bi-exclamation-triangle-fill"></i><span></span></div>
+        <div class="notice"><i class="bi bi-link-45deg"></i><span>After you confirm, we create a secure payment link. Pay within the time shown to keep your slot.</span></div>
+      </section>
+    </div>
+
+    <aside aria-label="Booking summary">
+      <div class="summary-card" id="book-summary"><div class="skeleton" style="height:180px"></div></div>
+    </aside>
+  </div>
+</div>
+
+<div class="cart-bar is-visible" id="book-bar">
+  <div class="cart-bar__sum"><small>Total payable</small><strong id="bar-total">&#8377;0</strong></div>
+  <button class="btn btn-ew btn-ew-lg" type="button" id="book-action" disabled>Continue <i class="bi bi-arrow-right ms-1"></i></button>
+</div>
+{% endblock %}
+
+{% block extra_js %}<script src="{% static 'js/ew-ui.js' %}"></script><script src="{% static 'js/ew-book.js' %}"></script>{% endblock %}

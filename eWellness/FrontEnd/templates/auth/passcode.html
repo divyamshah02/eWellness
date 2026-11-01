@@ -1,0 +1,81 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{% if mode == 'setup' %}Create passcode{% else %}Enter passcode{% endif %} | E-Wellness{% endblock %}
+{% block extra_css %}<link href="{% static 'css/ew-auth.css' %}" rel="stylesheet">{% endblock %}
+{% block body_class %}auth-body{% endblock %}
+
+{% block body %}
+<main class="auth-page" id="passcode-root"
+      data-mode="{{ mode }}"
+      data-next="{{ next_url }}"
+      data-set-url="{% url 'auth-api-set-passcode' %}"
+      data-verify-url="{% url 'auth-api-verify-passcode' %}"
+      data-logout-url="{% url 'auth-api-logout' %}">
+
+  <section class="auth-hero" aria-label="E-Wellness">
+    <img class="auth-hero__watermark" src="{% static 'img/logo.png' %}" alt="" aria-hidden="true">
+    <div class="auth-hero__inner">
+      <div class="auth-brand">
+        <img class="auth-brand__logo" src="{% static 'img/logo.png' %}" alt="E-Wellness logo" width="64" height="64">
+        <div>
+          <p class="auth-brand__name">E-Wellness</p>
+          <p class="auth-brand__by">by Ericson</p>
+        </div>
+      </div>
+      <h1 class="auth-hero__title">Your health data stays yours.</h1>
+      <p class="auth-hero__text">A private 4 digit passcode protects your bookings, reports and prescriptions every time you open the app.</p>
+    </div>
+  </section>
+
+  <section class="auth-panel">
+    <div class="auth-sheet">
+
+      <div class="auth-step is-active" id="step-passcode">
+        <div class="auth-step__head">
+          <span class="auth-eyebrow" id="pc-eyebrow">{% if mode == 'setup' %}Secure your account{% else %}Welcome back{% endif %}</span>
+          <h2 id="pc-title">{% if mode == 'setup' %}Create a 4 digit passcode{% else %}Enter your passcode, {{ first_name }}{% endif %}</h2>
+          <p class="text-muted mb-0" id="pc-text">
+            {% if mode == 'setup' %}You will enter it every time you open E-Wellness.{% else %}Enter the 4 digit passcode you created to continue.{% endif %}
+          </p>
+        </div>
+
+        <form id="passcode-form" novalidate>
+          <div class="otp-grid passcode-grid" id="pc-grid" role="group" aria-label="4 digit passcode">
+            {% for i in "1234" %}
+            <input class="otp-box" type="password" inputmode="numeric" maxlength="1" pattern="[0-9]" autocomplete="off"
+                   aria-label="Passcode digit {{ forloop.counter }}" {% if forloop.first %}autofocus{% endif %}>
+            {% endfor %}
+          </div>
+
+          <div class="ew-alert mt-3" id="pc-error" role="alert"><i class="bi bi-exclamation-circle-fill"></i><span></span></div>
+
+          <button class="btn btn-ew btn-ew-lg w-100 mt-4" id="pc-btn" type="submit" disabled>
+            <span class="btn-label" id="pc-btn-label">{% if mode == 'setup' %}Continue{% else %}Unlock{% endif %}</span>
+            <i class="bi bi-arrow-right btn-icon"></i>
+            <span class="spinner-border spinner-border-sm d-none" aria-hidden="true"></span>
+          </button>
+        </form>
+
+        <p class="auth-resend">
+          <button class="btn-link-ew d-none" type="button" id="pc-redo">Start again</button>
+          {% if mode == 'verify' %}
+          <button class="btn-link-ew" type="button" id="pc-forgot">Forgot passcode?</button>
+          {% endif %}
+          <button class="btn-link-ew" type="button" id="pc-switch">Not you? Log out</button>
+        </p>
+      </div>
+
+      <div class="auth-step auth-step--center" id="step-success" aria-live="polite">
+        <div class="success-ring"><i class="bi bi-check-lg"></i></div>
+        <h2 id="success-title">All set</h2>
+        <p class="text-muted mb-0">Opening your app.</p>
+      </div>
+
+    </div>
+    {% if support_phone %}<p class="auth-support">Need help? Call <a href="tel:{{ support_phone }}">{{ support_phone }}</a></p>{% endif %}
+  </section>
+</main>
+{% endblock %}
+
+{% block extra_js %}<script src="{% static 'js/ew-passcode.js' %}"></script>{% endblock %}

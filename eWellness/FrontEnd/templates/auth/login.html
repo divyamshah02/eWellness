@@ -1,0 +1,132 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Login | E-Wellness{% endblock %}
+{% block extra_css %}<link href="{% static 'css/ew-auth.css' %}" rel="stylesheet">{% endblock %}
+{% block body_class %}auth-body{% endblock %}
+
+{% block body %}
+<main class="auth-page" id="auth-root"
+      data-send-url="{% url 'auth-api-send-otp' %}"
+      data-verify-url="{% url 'auth-api-verify-otp' %}"
+      data-next="{{ next_url }}"
+      data-forgot="{{ forgot_passcode|yesno:'1,' }}">
+
+  <section class="auth-hero" aria-label="E-Wellness">
+    <img class="auth-hero__watermark" src="{% static 'img/logo.png' %}" alt="" aria-hidden="true">
+
+    <div class="auth-hero__inner">
+      <div class="auth-brand">
+        <img class="auth-brand__logo" src="{% static 'img/logo.png' %}" alt="E-Wellness logo" width="64" height="64">
+        <div>
+          <p class="auth-brand__name">E-Wellness</p>
+          <p class="auth-brand__by">by Ericson</p>
+        </div>
+      </div>
+
+      <h1 class="auth-hero__title">Your health, booked in minutes.</h1>
+      <p class="auth-hero__text">Find trusted labs, clinics and hospitals near you, schedule tests and join wellness events.</p>
+
+      <ul class="auth-chips" aria-label="What you can do">
+        <li><i class="bi bi-geo-alt-fill"></i>Near you</li>
+        <li><i class="bi bi-clipboard2-pulse-fill"></i>Health tests</li>
+        <li><i class="bi bi-calendar2-heart-fill"></i>Events</li>
+      </ul>
+
+      <ul class="auth-points">
+        <li><span><i class="bi bi-search-heart"></i></span>Compare labs and clinics around any location</li>
+        <li><span><i class="bi bi-calendar-check"></i></span>Pick a date and time, pay securely online</li>
+        <li><span><i class="bi bi-file-earmark-medical"></i></span>Get reports and prescriptions in one place</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="auth-panel">
+    <div class="auth-sheet">
+
+      <!-- Step 1: mobile number -->
+      <div class="auth-step is-active" id="step-mobile">
+        <div class="auth-step__head">
+          <span class="auth-eyebrow">Login or sign up</span>
+          <h2>Enter your mobile number</h2>
+          <p class="text-muted mb-0">We will send you a 6 digit one time password to verify it.</p>
+        </div>
+
+        <form id="mobile-form" novalidate>
+          <label class="ew-label" for="mobile-input">Mobile number</label>
+          <div class="ew-field" id="mobile-field">
+            <span class="ew-prefix"><i class="bi bi-telephone-fill"></i>+91</span>
+            <input id="mobile-input" name="mobile" type="tel" inputmode="numeric" autocomplete="tel-national"
+                   maxlength="14" placeholder="98765 43210" aria-describedby="mobile-error" autofocus>
+          </div>
+
+          <div class="ew-alert mt-3" id="mobile-error" role="alert"><i class="bi bi-exclamation-circle-fill"></i><span></span></div>
+
+          <button class="btn btn-ew btn-ew-lg w-100 mt-4" id="send-btn" type="submit" disabled>
+            <span class="btn-label">Get OTP</span>
+            <i class="bi bi-arrow-right btn-icon"></i>
+            <span class="spinner-border spinner-border-sm d-none" aria-hidden="true"></span>
+          </button>
+        </form>
+
+        <p class="auth-legal">By continuing you agree to our Terms of Service and Privacy Policy.</p>
+      </div>
+
+      <!-- Step 2: OTP -->
+      <div class="auth-step" id="step-otp">
+        <button class="auth-back" type="button" id="back-btn"><i class="bi bi-arrow-left"></i>Change number</button>
+
+        <div class="auth-step__head">
+          <span class="auth-eyebrow">Verification</span>
+          <h2>Enter the OTP</h2>
+          <p class="text-muted mb-0">Code sent to <strong class="text-body" id="otp-target">+91</strong></p>
+        </div>
+
+        <form id="otp-form" novalidate>
+          <div class="otp-grid" id="otp-grid" role="group" aria-label="One time password">
+            {% for i in "123456" %}
+            <input class="otp-box" type="text" inputmode="numeric" maxlength="1" pattern="[0-9]"
+                   aria-label="Digit {{ forloop.counter }}" {% if forloop.first %}autocomplete="one-time-code"{% endif %}>
+            {% endfor %}
+          </div>
+
+          <div class="dev-chip d-none" id="dev-chip"><i class="bi bi-magic"></i>Test mode: OTP filled in for you</div>
+
+          <div class="name-field d-none" id="name-wrap">
+            <div class="name-note"><i class="bi bi-stars"></i>Looks like you are new here. Tell us your name to create your account.</div>
+            <label class="ew-label" for="name-input">Full name</label>
+            <div class="ew-field">
+              <i class="bi bi-person-fill"></i>
+              <input id="name-input" name="name" type="text" autocomplete="name" maxlength="150" placeholder="Your full name">
+            </div>
+          </div>
+
+          <div class="ew-alert mt-3" id="otp-error" role="alert"><i class="bi bi-exclamation-circle-fill"></i><span></span></div>
+
+          <button class="btn btn-ew btn-ew-lg w-100 mt-4" id="verify-btn" type="submit" disabled>
+            <span class="btn-label">Verify and continue</span>
+            <i class="bi bi-arrow-right btn-icon"></i>
+            <span class="spinner-border spinner-border-sm d-none" aria-hidden="true"></span>
+          </button>
+        </form>
+
+        <p class="auth-resend">
+          Did not get the code?
+          <button class="btn-link-ew" type="button" id="resend-btn" disabled>Resend OTP <span id="resend-timer"></span></button>
+        </p>
+      </div>
+
+      <!-- Step 3: success -->
+      <div class="auth-step auth-step--center" id="step-success" aria-live="polite">
+        <div class="success-ring"><i class="bi bi-check-lg"></i></div>
+        <h2 id="success-title">You are in</h2>
+        <p class="text-muted mb-0" id="success-text">Taking you to your home.</p>
+      </div>
+
+    </div>
+    {% if support_phone %}<p class="auth-support">Need help? Call <a href="tel:{{ support_phone }}">{{ support_phone }}</a></p>{% endif %}
+  </section>
+</main>
+{% endblock %}
+
+{% block extra_js %}<script src="{% static 'js/ew-login.js' %}"></script>{% endblock %}

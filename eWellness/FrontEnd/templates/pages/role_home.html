@@ -1,0 +1,19 @@
+{% extends 'layouts/app_shell.html' %}
+{% load static %}
+
+{% block title %}Home | E-Wellness{% endblock %}
+
+{% block content %}
+<section class="welcome-card">
+  <img src="{% static 'img/logo.png' %}" alt="" aria-hidden="true">
+  <span class="badge-role">{{ role_label }}</span>
+  <h1>Hello, {{ user.first_name|default:display_name }}</h1>
+  <p>You are signed in. This workspace opens up module by module.</p>
+</section>
+
+<section class="row g-3 mt-1" aria-label="Account details">
+  <div class="col-6 col-md-4"><div class="info-tile"><small>Mobile</small><strong>+91 {{ user.contact_number }}</strong></div></div>
+  <div class="col-6 col-md-4"><div class="info-tile"><small>User ID</small><strong>{{ user.user_id }}</strong></div></div>
+  <div class="col-12 col-md-4"><div class="info-tile"><small>Portal</small><strong>{{ role_label }}</strong></div></div>
+</section>
+{% endblock %}

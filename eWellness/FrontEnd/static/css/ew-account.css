@@ -1,0 +1,52 @@
+/* Customer pages: bookings list, events, account, and link cards on home. */
+
+a.upcoming-card, a.category-tile, a.vendor-card, a.event-card, a.search-item { color: inherit; text-decoration: none; }
+a.home-section__meta { text-decoration: none; font-weight: 800; color: var(--ew-navy); }
+a.home-section__meta:empty { display: none; }
+a.btn-book { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+
+.seg { margin-bottom: 1rem; }
+
+.appt-list { display: flex; flex-direction: column; gap: .85rem; }
+.appt-card { display: flex; align-items: center; gap: .9rem; padding: 1rem; background: var(--ew-surface); color: var(--ew-ink); border-radius: var(--ew-radius); box-shadow: var(--ew-shadow); text-decoration: none; transition: transform .15s ease; }
+.appt-card:hover { transform: translateY(-2px); color: var(--ew-ink); }
+.appt-card > .bi { color: var(--ew-muted); }
+.appt-card__date { flex: none; width: 56px; padding: .55rem 0; text-align: center; border-radius: 14px; background: var(--ew-navy-50); color: var(--ew-navy); }
+.appt-card__date b { display: block; font-size: 1.35rem; line-height: 1; }
+.appt-card__date small { font-weight: 800; letter-spacing: .08em; font-size: .6875rem; }
+.appt-card__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .15rem; }
+.appt-card__body strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.appt-card__body .meta { color: var(--ew-muted); font-weight: 600; font-size: .875rem; }
+.appt-card__cta { color: var(--ew-red); font-weight: 800; font-size: .875rem; }
+.appt-status { align-self: flex-start; padding: .15rem .6rem; border-radius: 999px; font-size: .75rem; font-weight: 800; background: var(--ew-navy-50); color: var(--ew-navy); }
+.appt-status.is-good { background: #e3f6ec; color: #11713f; }
+.appt-status.is-warn { background: #fff1d6; color: #8a5a00; }
+.appt-status.is-bad { background: #fde6e6; color: #a32121; }
+
+.events-grid { display: grid; grid-template-columns: 1fr; gap: 1rem; }
+@media (min-width: 700px) { .events-grid { grid-template-columns: repeat(2, 1fr); } }
+.event-card--wide { width: 100%; text-align: left; border: 0; padding: 0; }
+.event-sheet__banner { width: 100%; height: 160px; object-fit: cover; border-radius: 16px; display: block; }
+
+.profile-card { display: flex; align-items: center; gap: 1rem; padding: 1.15rem; background: var(--ew-navy); color: #fff; border-radius: var(--ew-radius); }
+.profile-card h2 { margin: 0; font-size: 1.25rem; color: #fff; }
+.profile-card p { margin: .1rem 0; font-weight: 700; }
+.profile-card small { opacity: .8; font-weight: 600; }
+.stat-row { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; margin-top: .75rem; }
+.stat-tile { display: flex; flex-direction: column; align-items: center; padding: .9rem; background: var(--ew-surface); border-radius: var(--ew-radius); box-shadow: var(--ew-shadow); color: var(--ew-ink); text-decoration: none; }
+.stat-tile b { font-size: 1.5rem; color: var(--ew-navy); line-height: 1.1; }
+.stat-tile span { color: var(--ew-muted); font-weight: 700; font-size: .875rem; }
+
+.link-list { display: flex; flex-direction: column; }
+.link-row { display: flex; align-items: center; gap: .85rem; padding: .8rem 0; color: var(--ew-ink); text-decoration: none; border-top: 1px solid var(--ew-line); }
+.link-row:first-child { border-top: 0; padding-top: 0; }
+.link-row:last-child { padding-bottom: 0; }
+.link-row > i:first-child { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--ew-navy-50); color: var(--ew-navy); font-size: 1.1rem; }
+.link-row > i:last-child { color: var(--ew-muted); }
+.link-row span { flex: 1; min-width: 0; font-weight: 800; }
+.link-row small { display: block; color: var(--ew-muted); font-weight: 600; }
+
+.help-block { margin-top: 1rem; padding: 1rem; border-radius: var(--ew-radius); background: var(--ew-navy-50); }
+.help-block h3 { font-size: 1rem; margin: 0 0 .25rem; }
+.help-block p { margin: 0 0 .75rem; color: var(--ew-muted); font-weight: 600; font-size: .9375rem; }
+.help-block .action-row { margin-top: 0; }

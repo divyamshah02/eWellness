@@ -1,0 +1,24 @@
+{% extends 'layouts/app_shell.html' %}
+{% load static %}
+
+{% block title %}My account | E-Wellness{% endblock %}
+{% block extra_css %}{{ block.super }}<link href="{% static 'css/ew-home.css' %}" rel="stylesheet"><link href="{% static 'css/ew-booking.css' %}" rel="stylesheet"><link href="{% static 'css/ew-account.css' %}" rel="stylesheet">{% endblock %}
+
+{% block content %}
+<div id="account" data-url="{% url 'customer-home-api-profile' %}">
+  <header class="page-head">
+    <a class="back-btn" href="{% url 'customer-home' %}" aria-label="Back to home"><i class="bi bi-arrow-left"></i></a>
+    <div class="page-head__text"><h1>My account</h1><p>Your profile and support</p></div>
+  </header>
+  <div id="account-body">
+    <div class="skeleton" style="height:130px"></div>
+    <div class="skeleton mt-3" style="height:220px"></div>
+  </div>
+  <form method="post" action="{% url 'logout' %}" class="mt-4">
+    {% csrf_token %}
+    <button class="btn btn-ew-outline btn-ew-lg w-100" type="submit"><i class="bi bi-box-arrow-right me-2"></i>Sign out</button>
+  </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}<script src="{% static 'js/ew-ui.js' %}"></script><script src="{% static 'js/ew-account.js' %}"></script>{% endblock %}

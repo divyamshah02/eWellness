@@ -1,0 +1,15 @@
+{% extends 'layouts/console_page.html' %}
+{% load static %}
+
+{% block ccontent %}
+<div id="page" data-api="console-appointment-api" data-people-url="{% url 'staff-people' %}">
+  <form class="c-filters" id="filters" role="search"></form>
+  <section class="c-card">
+    <div class="c-card__head"><h2 id="list-title">Appointments</h2><span id="list-total" class="text-muted small"></span></div>
+    <div id="list"><div class="skeleton" style="height:240px;border-radius:14px"></div></div>
+    <div id="pager"></div>
+  </section>
+</div>
+{% endblock %}
+
+{% block cjs %}<script src="{% static 'js/ew-console-appointments.js' %}"></script>{% endblock %}

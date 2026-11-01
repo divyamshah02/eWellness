@@ -1,0 +1,64 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block extra_css %}<link href="{% static 'css/ew-shell.css' %}" rel="stylesheet">{% endblock %}
+{% block body_class %}app-body{% endblock %}
+
+{% block body %}
+<div class="app-shell">
+  <header class="app-topbar">
+    <a class="app-topbar__brand" href="{% url 'app' %}">
+      <img src="{% static 'img/logo.png' %}" alt="" width="36" height="36">
+      <span>E-Wellness</span>
+    </a>
+    {% if account_url %}
+    <a class="app-avatar" href="{{ account_url }}" aria-label="My account">{{ user.first_name|default:"U"|slice:":1"|upper }}</a>
+    {% else %}
+    <button class="app-avatar" type="button" data-bs-toggle="offcanvas" data-bs-target="#account-sheet" aria-label="Open account menu">
+      {{ user.first_name|default:"U"|slice:":1"|upper }}
+    </button>
+    {% endif %}
+  </header>
+
+  <main class="app-main">
+    {% block content %}{% endblock %}
+  </main>
+
+  <nav class="bottom-nav" aria-label="Primary">
+    <a class="bottom-nav__brand" href="{% url 'app' %}" aria-label="E-Wellness home">
+      <img src="{% static 'img/logo.png' %}" alt="" width="44" height="44">
+    </a>
+    {% for item in nav_items %}
+    <a class="bottom-nav__item {% if item.active %}is-active{% endif %}" href="{{ item.url }}" {% if item.active %}aria-current="page"{% endif %}>
+      <i class="bi {% if item.active %}{{ item.icon_active }}{% else %}{{ item.icon }}{% endif %}"></i>
+      <span>{{ item.label }}</span>
+    </a>
+    {% endfor %}
+    {% if not nav_has_account %}
+    <button class="bottom-nav__item" type="button" data-bs-toggle="offcanvas" data-bs-target="#account-sheet">
+      <i class="bi bi-person-circle"></i><span>Account</span>
+    </button>
+    {% endif %}
+  </nav>
+</div>
+
+<div class="offcanvas offcanvas-bottom ew-sheet account-sheet" tabindex="-1" id="account-sheet" aria-labelledby="account-sheet-title">
+  <div class="offcanvas-body">
+    <button type="button" class="sheet-close" data-bs-dismiss="offcanvas" aria-label="Close"><i class="bi bi-x-lg"></i></button>
+    <span class="account-sheet__grip" aria-hidden="true"></span>
+    <div class="account-sheet__user">
+      <span class="app-avatar app-avatar--lg">{{ user.first_name|default:"U"|slice:":1"|upper }}</span>
+      <div>
+        <h2 id="account-sheet-title">{{ user.full_name|default:"Your account" }}</h2>
+        <p class="text-muted mb-0">+91 {{ user.contact_number }} &middot; {{ role_label }}</p>
+      </div>
+    </div>
+    <form method="post" action="{% url 'logout' %}" class="mt-4">
+      {% csrf_token %}
+      <button class="btn btn-ew-outline btn-ew-lg w-100" type="submit"><i class="bi bi-box-arrow-right"></i>Sign out</button>
+    </form>
+  </div>
+</div>
+
+{% block overlays %}{% endblock %}
+{% endblock %}

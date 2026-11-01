@@ -1,0 +1,359 @@
+"""Builds the content of every email. Pure functions: nothing here touches the database or the network,
+so the same code serves real sending and `manage.py send_test_emails`.
+
+Each compose_* function returns a list of messages:
+    {'role': 'customer' | 'vendor', 'user': User or None, 'to': address, 'subject': str, 'content': dict, 'template': str}
+"""
+from decimal import Decimal, InvalidOperation
+from urllib.parse import quote_plus
+
+from django.conf import settings
+from django.utils import timezone
+
+from .emails import brand
+
+
+# ---------------------------------------------------------------- small helpers
+
+def _text(obj, name):
+    return str(getattr(obj, name, '') or '').strip()
+
+
+def _url(path):
+    return settings.SITE_BASE_URL.rstrip('/') + path
+
+
+def _money(value):
+    try:
+        return f'\u20b9{Decimal(value):,.2f}'
+    except (InvalidOperation, TypeError, ValueError):
+        return str(value)
+
+
+def _positive(value):
+    try:
+        return Decimal(value) > 0
+    except (InvalidOperation, TypeError, ValueError):
+        return False
+
+
+def _first_name(user):
+    return _text(user, 'first_name') or 'there'
+
+
+def _status(appointment):
+    getter = getattr(appointment, 'get_status_display', None)
+    return getter() if callable(getter) else _text(appointment, 'status')
+
+
+def _day_and_time(appointment):
+    day = f'{appointment.scheduled_date:%a, %d %b %Y}'
+    start = f'{appointment.start_time:%I:%M %p}'
+    end = getattr(appointment, 'end_time', None)
+    return day, (f'{start} to {end:%I:%M %p}' if end else start)
+
+
+def _place(appointment):
+    """The branch the patient visits, falling back to the main partner record."""
+    return getattr(appointment, 'branch', None) or appointment.vendor
+
+
+def _place_name(appointment):
+    vendor = appointment.vendor
+    branch = getattr(appointment, 'branch', None)
+    branch_name = _text(branch, 'name') if branch else ''
+    return f'{vendor.name} ({branch_name})' if branch_name and branch_name != vendor.name else vendor.name
+
+
+def _address(place):
+    street = ', '.join(p for p in (_text(place, 'address_line1'), _text(place, 'address_line2')) if p)
+    area = ', '.join(p for p in (_text(place, 'city'), f'{_text(place, "state")} {_text(place, "pincode")}'.strip()) if p)
+    landmark = _text(place, 'landmark')
+    return '\n'.join(p for p in (street, f'Near {landmark}' if landmark else '', area) if p)
+
+
+def _maps_url(appointment):
+    place = _place(appointment)
+    lat, lng = getattr(place, 'latitude', None), getattr(place, 'longitude', None)
+    if lat is not None and lng is not None:
+        return f'https://www.google.com/maps/search/?api=1&query={lat},{lng}'
+    query = ' '.join(filter(None, [appointment.vendor.name, _address(place).replace('\n', ' ')]))
+    return f'https://www.google.com/maps/search/?api=1&query={quote_plus(query)}' if query else ''
+
+
+def _phone(appointment):
+    return _text(_place(appointment), 'contact_number') or _text(appointment.vendor, 'contact_number')
+
+
+def _patient(appointment):
+    customer = appointment.customer
+    name = _text(appointment, 'patient_name') or _text(customer, 'full_name') or _text(customer, 'contact_number')
+    extra = ', '.join(p for p in (
+        f'{appointment.patient_age} yrs' if getattr(appointment, 'patient_age', None) else '',
+        _text(appointment, 'patient_gender').title()) if p)
+    return f'{name} ({extra})' if extra else name
+
+
+def _test_rows(appointment):
+    rows = []
+    for item in appointment.items.all():
+        quantity = getattr(item, 'quantity', 1)
+        label = f'{item.service_name} x {quantity}' if quantity > 1 else item.service_name
+        rows.append((label, _money(item.total_amount)))
+    return rows
+
+
+def _test_names(appointment):
+    return ', '.join(i.service_name for i in appointment.items.all())
+
+
+def _vendor_contact(appointment):
+    vendor = appointment.vendor
+    user = getattr(vendor, 'user', None)
+    return user, (_text(vendor, 'email') or (_text(user, 'email') if user else ''))
+
+
+def _vendor_greeting(appointment):
+    vendor = appointment.vendor
+    return _text(vendor, 'contact_person_name') or vendor.name
+
+
+def _appointment_rows(appointment):
+    day, time = _day_and_time(appointment)
+    return [('Booking reference', appointment.reference_number), ('Status', _status(appointment)),
+            ('Date', day), ('Time', time), ('Patient', _patient(appointment))]
+
+
+def _where_rows(appointment):
+    return [('Partner', _place_name(appointment)), ('Address', _address(_place(appointment))),
+            ('Phone', _phone(appointment))]
+
+
+def _view_actions(appointment, with_directions=True):
+    actions = [('View booking', _url(f'/customer/appointment/{appointment.pk}/'), 'primary')]
+    maps = _maps_url(appointment) if with_directions else ''
+    if maps:
+        actions.append(('Get directions', maps, 'secondary'))
+    return actions
+
+
+def _message(role, user, to, subject, content, template):
+    return {'role': role, 'user': user, 'to': to, 'subject': subject, 'content': content, 'template': template}
+
+
+def _customer_message(appointment, subject, content, template):
+    customer = appointment.customer
+    return _message('customer', customer, _text(customer, 'email'), subject, content, template)
+
+
+def _vendor_message(appointment, subject, content, template):
+    user, email = _vendor_contact(appointment)
+    content = {'reason': f'You are receiving this email because {appointment.vendor.name} is a partner on {brand()["name"]}.',
+               **content}
+    return _message('vendor', user, email, subject, content, template)
+
+
+# ---------------------------------------------------------------- emails
+
+def compose_booking_confirmed(appointment):
+    ref, customer = appointment.reference_number, appointment.customer
+    day, time = _day_and_time(appointment)
+    early = getattr(settings, 'EMAIL_ARRIVE_EARLY_MINUTES', 10)
+    payment_rows = []
+    if _positive(getattr(appointment, 'base_amount', 0)):
+        payment_rows += [('Tests', _money(appointment.base_amount)), ('GST', _money(appointment.gst_amount))]
+    payment_rows.append(('Total paid', _money(appointment.amount_paid)))
+
+    customer_content = {
+        'preheader': f'Payment of {_money(appointment.amount_paid)} received. {appointment.vendor.name}, {day} at {time}.',
+        'badge': ('Payment received', 'success'),
+        'heading': 'Your booking is placed',
+        'intro': [f'Hi {_first_name(customer)}, thank you for booking with {brand()["name"]}. We have received your payment '
+                  f'and shared your booking with {appointment.vendor.name}.'],
+        'highlight': ('Amount paid', _money(appointment.amount_paid), f'Booking reference {ref}'),
+        'actions': _view_actions(appointment),
+        'sections': [('Appointment', _appointment_rows(appointment)),
+                     ('Where to go', _where_rows(appointment)),
+                     ('Tests booked', _test_rows(appointment)),
+                     ('Payment summary', payment_rows)],
+        'steps': ['The partner reviews your booking and confirms the slot. Check the latest status any time under My bookings.',
+                  f'On the day, reach the partner about {early} minutes early and show your booking reference.',
+                  'After your visit the partner uploads your report. We will email you as soon as it is ready.'],
+        'tips': list(getattr(settings, 'EMAIL_BOOKING_TIPS', [])),
+    }
+    vendor_content = {
+        'preheader': f'New booking {ref} for {day} at {time}. Please review and accept.',
+        'badge': ('Action needed', 'warning'),
+        'heading': 'You have a new booking',
+        'intro': [f'Hi {_vendor_greeting(appointment)}, a new paid booking has been placed at {_place_name(appointment)}. '
+                  'Please review it and accept the slot from your partner dashboard.'],
+        'actions': [('Review booking', _url(f'/vendor/appointment/{appointment.pk}/'), 'primary')],
+        'sections': [('Appointment', [('Booking reference', ref), ('Date', day), ('Time', time)]),
+                     ('Patient', [('Name', _patient(appointment)), ('Mobile', _text(appointment, 'patient_mobile') or _text(customer, 'contact_number')),
+                                  ('Notes from patient', _text(appointment, 'customer_notes'))]),
+                     ('Tests to perform', [(i.service_name, f'x {getattr(i, "quantity", 1)}') for i in appointment.items.all()])],
+        'steps': ['Accept the booking so the patient sees it as confirmed.',
+                  'Mark the visit as completed or not visited after the patient arrives.',
+                  'Upload the report once it is ready.'],
+    }
+    return [_customer_message(appointment, f'Booking {ref} placed: payment received', customer_content, 'booking_customer'),
+            _vendor_message(appointment, f'New booking {ref} for {day}', vendor_content, 'booking_vendor')]
+
+
+def compose_visit_marked(appointment, visited):
+    ref, customer = appointment.reference_number, appointment.customer
+    day, time = _day_and_time(appointment)
+    if visited:
+        customer_content = {
+            'preheader': f'Your visit to {appointment.vendor.name} is marked as completed.',
+            'badge': ('Visit completed', 'success'),
+            'heading': 'Thanks for visiting',
+            'intro': [f'Hi {_first_name(customer)}, your visit to {appointment.vendor.name} on {day} was marked as completed.'],
+            'sections': [('Visit details', [('Booking reference', ref), ('Date', day), ('Time', time),
+                                            ('Partner', _place_name(appointment)), ('Tests', _test_names(appointment))])],
+            'steps': ['The partner prepares and uploads your report.',
+                      'We email you the moment it is released, then you can view it under My bookings.'],
+            'actions': [('View booking', _url(f'/customer/appointment/{appointment.pk}/'), 'primary')],
+        }
+        heading, vendor_note = 'Visit completed', 'was marked as visited.'
+    else:
+        customer_content = {
+            'preheader': f'Booking {ref} was marked as not visited.',
+            'badge': ('Visit missed', 'warning'),
+            'heading': 'We missed you',
+            'intro': [f'Hi {_first_name(customer)}, your appointment on {day} at {time} with {appointment.vendor.name} was marked as not visited.'],
+            'note': ('warning', 'If you did visit, or you think this is a mistake, please contact support and quote your booking reference.'),
+            'sections': [('Booking details', [('Booking reference', ref), ('Date', day), ('Time', time), ('Partner', _place_name(appointment))])],
+            'actions': [('View booking', _url(f'/customer/appointment/{appointment.pk}/'), 'primary')],
+        }
+        heading, vendor_note = 'Visit missed', 'was marked as not visited.'
+    vendor_content = {
+        'preheader': f'Booking {ref} {vendor_note}',
+        'badge': (heading, 'success' if visited else 'warning'),
+        'heading': heading,
+        'intro': [f'Booking {ref} for {_patient(appointment)} on {day} at {time} {vendor_note}'],
+        'actions': [('Open booking', _url(f'/vendor/appointment/{appointment.pk}/'), 'primary')],
+        'show_help': False,
+    }
+    return [_customer_message(appointment, f'{heading}: booking {ref}', customer_content, 'visit_customer'),
+            _vendor_message(appointment, f'{heading}: booking {ref}', vendor_content, 'visit_vendor')]
+
+
+def compose_report_ready(appointment, released):
+    ref, customer = appointment.reference_number, appointment.customer
+    day, _time = _day_and_time(appointment)
+    messages = []
+    if released:
+        content = {
+            'preheader': f'The report for booking {ref} is ready to view.',
+            'badge': ('Report ready', 'success'),
+            'heading': 'Your report is ready',
+            'intro': [f'Hi {_first_name(customer)}, the report for your visit to {appointment.vendor.name} on {day} is now available.'],
+            'note': ('info', 'For your privacy the report is not attached to this email. Log in with your registered mobile number to view or download it.'),
+            'actions': [('View report', _url(f'/customer/appointment/{appointment.pk}/'), 'primary')],
+            'sections': [('Booking details', [('Booking reference', ref), ('Partner', _place_name(appointment)),
+                                              ('Visit date', day), ('Tests', _test_names(appointment))])],
+            'steps': ['Log in with your registered mobile number.', 'Open this booking under My bookings.',
+                      'View the report online or download a copy.'],
+        }
+        messages.append(_customer_message(appointment, f'Your report is ready: {ref}', content, 'report_customer'))
+    vendor_content = {
+        'preheader': f'Report for booking {ref} submitted.',
+        'badge': ('Report submitted', 'success' if released else 'info'),
+        'heading': 'Report submitted',
+        'intro': [f'Your report for booking {ref} ({_patient(appointment)}) was submitted'
+                  + ('.' if released else ' and is waiting for approval from our team. The patient is notified once it is approved.')],
+        'actions': [('Open booking', _url(f'/vendor/appointment/{appointment.pk}/'), 'primary')],
+        'show_help': False,
+    }
+    messages.append(_vendor_message(appointment, f'Report submitted: {ref}', vendor_content, 'report_vendor'))
+    return messages
+
+
+def compose_payment_link(appointment, url, expires_at):
+    ref, customer = appointment.reference_number, appointment.customer
+    day, time = _day_and_time(appointment)
+    expiry = timezone.localtime(expires_at).strftime('%d %b %Y, %I:%M %p')
+    content = {
+        'preheader': f'Pay {_money(appointment.total_amount)} before {expiry} to confirm your slot at {appointment.vendor.name}.',
+        'badge': ('Payment pending', 'warning'),
+        'heading': 'Complete your booking',
+        'intro': [f'Hi {_first_name(customer)}, our team has booked an appointment for you. Pay securely online to confirm it.'],
+        'highlight': ('Amount to pay', _money(appointment.total_amount), f'Booking reference {ref}'),
+        'note': ('warning', f'Please pay before {expiry}. After that the slot is released and the link stops working.'),
+        'actions': [(f'Pay {_money(appointment.total_amount)} now', url, 'primary')],
+        'link_fallback': True,
+        'sections': [('Appointment', [('Date', day), ('Time', time), ('Patient', _patient(appointment))]),
+                     ('Where to go', _where_rows(appointment)),
+                     ('Tests booked', _test_rows(appointment))],
+        'steps': ['Open the secure payment link and pay online.', 'You get a confirmation email straight after payment.',
+                  'Visit the partner on the booked date and time.'],
+        'reason': 'You are receiving this email because our team booked an appointment on your behalf. '
+                  'If you were not expecting it, ignore this email or contact support.',
+    }
+    return [_customer_message(appointment, f'Complete your booking {ref}', content, 'payment_link_customer')]
+
+
+def compose_rescheduled(appointment, old_when):
+    ref, customer = appointment.reference_number, appointment.customer
+    day, time = _day_and_time(appointment)
+    customer_content = {
+        'preheader': f'Booking {ref} moved to {day} at {time}.',
+        'badge': ('Rescheduled', 'info'),
+        'heading': 'Your appointment has a new time',
+        'intro': [f'Hi {_first_name(customer)}, your booking with {appointment.vendor.name} has been moved. Your payment is unaffected.'],
+        'sections': [('Schedule', [('Previous time', old_when), ('New date', day), ('New time', time)]),
+                     ('Booking details', [('Booking reference', ref), ('Patient', _patient(appointment)), ('Tests', _test_names(appointment))]),
+                     ('Where to go', _where_rows(appointment))],
+        'note': ('info', 'If the new time does not work for you, contact support and we will help you find another slot.'),
+        'actions': _view_actions(appointment),
+    }
+    vendor_content = {
+        'preheader': f'Booking {ref} moved to {day} at {time}.',
+        'badge': ('Rescheduled', 'info'),
+        'heading': 'A booking was rescheduled',
+        'intro': [f'Booking {ref} was moved by our team.'],
+        'sections': [('Schedule', [('Previous time', old_when), ('New date', day), ('New time', time)]),
+                     ('Patient', [('Name', _patient(appointment))])],
+        'actions': [('Open booking', _url(f'/vendor/appointment/{appointment.pk}/'), 'primary')],
+        'show_help': False,
+    }
+    return [_customer_message(appointment, f'Appointment {ref} rescheduled', customer_content, 'reschedule_customer'),
+            _vendor_message(appointment, f'Booking {ref} rescheduled', vendor_content, 'reschedule_vendor')]
+
+
+def compose_cancelled(appointment, refund_pending):
+    ref, customer = appointment.reference_number, appointment.customer
+    day, time = _day_and_time(appointment)
+    reason = _text(appointment, 'cancellation_reason')
+    refund = Decimal(appointment.amount_paid) - Decimal(appointment.amount_refunded or 0)
+    rows = [('Booking reference', ref), ('Partner', _place_name(appointment)), ('Date', day), ('Time', time),
+            ('Tests', _test_names(appointment)), ('Reason', reason)]
+    sections = [('Cancelled booking', rows)]
+    intro = [f'Hi {_first_name(customer)}, your booking {ref} with {appointment.vendor.name} on {day} was cancelled.']
+    if refund_pending and refund > 0:
+        sections.append(('Refund', [('Refund amount', _money(refund)), ('Refund to', 'Original payment method'),
+                                    ('Expected in', getattr(settings, 'EMAIL_REFUND_TIMELINE', '5 to 7 working days'))]))
+        note = ('success', f'A refund of {_money(refund)} has been started. It usually reaches you within '
+                           f'{getattr(settings, "EMAIL_REFUND_TIMELINE", "5 to 7 working days")}, depending on your bank.')
+    else:
+        note = None
+    customer_content = {
+        'preheader': f'Booking {ref} was cancelled.',
+        'badge': ('Cancelled', 'danger'),
+        'heading': 'Your booking was cancelled',
+        'intro': intro, 'sections': sections,
+        'actions': [('Book again', _url('/customer/home/'), 'primary')],
+    }
+    if note:
+        customer_content['note'] = note
+    vendor_content = {
+        'preheader': f'Booking {ref} on {day} was cancelled.',
+        'badge': ('Cancelled', 'danger'),
+        'heading': 'A booking was cancelled',
+        'intro': [f'Booking {ref} on {day} at {time} was cancelled by our team. You do not need to do anything.'],
+        'sections': [('Cancelled booking', [('Booking reference', ref), ('Patient', _patient(appointment)), ('Reason', reason)])],
+        'show_help': False,
+    }
+    return [_customer_message(appointment, f'Booking {ref} cancelled', customer_content, 'cancel_customer'),
+            _vendor_message(appointment, f'Booking {ref} cancelled', vendor_content, 'cancel_vendor')]

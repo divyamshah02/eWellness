@@ -1,0 +1,23 @@
+{% extends 'layouts/console_page.html' %}
+{% load static %}
+
+{% block ccontent %}
+<div id="page" data-api="console-finance-api" data-export="{% url 'console-finance-api-export' %}">
+  <div class="c-note">
+    Figures below follow one rule for every booking: <b>customer total = vendor payable + platform share + net GST</b>. Vendor payables count only completed visits that are not yet in a payout.
+  </div>
+
+  <form class="c-filters" id="filters" role="search"></form>
+
+  <div class="c-tabs" id="tabs" role="tablist" aria-label="Finance views">
+    <button type="button" class="c-tab is-active" data-tab="payables" role="tab">Vendor payables</button>
+    <button type="button" class="c-tab" data-tab="overview" role="tab">Overview and GST</button>
+    <button type="button" class="c-tab" data-tab="appointments" role="tab">All appointments</button>
+    <button type="button" class="c-tab" data-tab="payouts" role="tab">Payout batches</button>
+  </div>
+
+  <div id="view"><div class="skeleton" style="height:260px;border-radius:18px"></div></div>
+</div>
+{% endblock %}
+
+{% block cjs %}<script src="{% static 'js/ew-console-finance.js' %}"></script>{% endblock %}

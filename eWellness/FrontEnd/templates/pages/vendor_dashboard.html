@@ -1,0 +1,35 @@
+{% extends 'layouts/vendor_page.html' %}
+{% load static %}
+
+{% block vcontent %}
+<div id="dash" data-api="{% url 'vendor-dashboard-api-overview' %}"
+     data-appointments-url="{% url 'vendor-appointments' %}" data-detail-url="{% url 'vendor-appointment' 0 %}"
+     data-tests-url="{% url 'vendor-tests' %}" data-finance-url="{% url 'vendor-finance' %}">
+  <div class="v-greeting">
+    <h1 id="dash-title">Dashboard</h1>
+    <p id="dash-sub">Your bookings, reports and payouts at a glance.</p>
+  </div>
+  <div id="dash-banner"></div>
+  <div id="dash-kpis" class="v-kpis">
+    <div class="skeleton" style="height:92px"></div><div class="skeleton" style="height:92px"></div><div class="skeleton" style="height:92px"></div>
+  </div>
+
+  <div class="v-cols">
+    <section aria-labelledby="attention-title">
+      <div class="v-section-head"><h2 id="attention-title">Needs your action</h2><a href="{% url 'vendor-appointments' %}">All bookings</a></div>
+      <div id="dash-attention" class="v-list"></div>
+    </section>
+    <section aria-labelledby="today-title">
+      <div class="v-section-head"><h2 id="today-title">Today&apos;s schedule</h2></div>
+      <div id="dash-today" class="v-list"></div>
+    </section>
+  </div>
+
+  <section class="mt-4" aria-labelledby="week-title">
+    <div class="v-section-head"><h2 id="week-title">Last 7 days</h2></div>
+    <div class="account-card"><div id="dash-week" class="v-bars"></div></div>
+  </section>
+</div>
+{% endblock %}
+
+{% block vjs %}<script src="{% static 'js/ew-vendor-dashboard.js' %}"></script>{% endblock %}

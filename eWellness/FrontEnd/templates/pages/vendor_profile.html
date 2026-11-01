@@ -1,0 +1,18 @@
+{% extends 'layouts/vendor_page.html' %}
+{% load static %}
+
+{% block vcontent %}
+<div id="prof" data-me="{% url 'vendor-profile-api-me' %}" data-save="{% url 'vendor-profile-api-save-profile' %}"
+     data-avail="{% url 'vendor-profile-api-availability' %}" data-save-avail="{% url 'vendor-profile-api-save-availability' %}"
+     data-add-block="{% url 'vendor-profile-api-add-block' %}" data-remove-block="{% url 'vendor-profile-api-remove-block' %}"
+     data-logout="{% url 'logout' %}">
+  <div class="page-head">
+    <div class="page-head__text"><h1 id="p-title">Partner profile</h1><p id="p-sub"></p></div>
+    <span id="p-status"></span>
+  </div>
+  <div hidden>{% csrf_token %}</div>
+  <div id="p-body"><div class="skeleton" style="height:240px"></div></div>
+</div>
+{% endblock %}
+
+{% block vjs %}<script src="{% static 'js/ew-vendor-profile.js' %}"></script>{% endblock %}

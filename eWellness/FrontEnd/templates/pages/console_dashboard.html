@@ -1,0 +1,24 @@
+{% extends 'layouts/console_page.html' %}
+{% load static %}
+
+{% block ccontent %}
+<div id="page" data-api="console-dashboard-api" data-appointments-url="{% url 'staff-appointments' %}" data-finance-url="{% url 'staff-finance' %}"
+     data-approvals-url="{% url 'staff-approvals' %}">
+  <form class="c-filters" id="filters" role="search"></form>
+  <div id="kpis"><div class="skeleton" style="height:96px;border-radius:18px"></div></div>
+  <div class="c-grid2">
+    <div>
+      <section class="c-card"><div class="c-card__head"><h2>Bookings per day</h2><span class="text-muted small" id="trend-note"></span></div><div id="trend"></div></section>
+      <section class="c-card"><div class="c-card__head"><h2>Recent bookings</h2><a class="c-btn c-btn--ghost c-btn--sm" href="{% url 'staff-appointments' %}">All appointments</a></div><div id="recent"></div></section>
+    </div>
+    <div>
+      <section class="c-card"><div class="c-card__head"><h2>Needs attention</h2></div><div id="attention" class="c-attn"></div></section>
+      <section class="c-card"><div class="c-card__head"><h2>By status</h2></div><div id="by-status" class="c-barlist"></div></section>
+      <section class="c-card"><div class="c-card__head"><h2>By category</h2></div><div id="by-category" class="c-barlist"></div></section>
+      <section class="c-card"><div class="c-card__head"><h2>Top vendors</h2></div><div id="top-vendors" class="c-barlist"></div></section>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block cjs %}<script src="{% static 'js/ew-console-dashboard.js' %}"></script>{% endblock %}

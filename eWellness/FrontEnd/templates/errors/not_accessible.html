@@ -1,0 +1,59 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{% if variant == 'not_found' %}Page not found{% else %}Not accessible{% endif %} | E-Wellness{% endblock %}
+{% block extra_css %}<link href="{% static 'css/ew-auth.css' %}" rel="stylesheet">{% endblock %}
+
+{% block body %}
+<main class="state-page">
+  <div class="state-card">
+    <header class="state-hero">
+      <div class="state-hero__brand">
+        <img src="{% static 'img/logo.png' %}" alt="" width="36" height="36">
+        <span>E-Wellness</span>
+      </div>
+      <div class="state-orb" aria-hidden="true">
+        {% if variant == 'not_found' %}<i class="bi bi-compass"></i>{% else %}<i class="bi bi-shield-lock-fill"></i>{% endif %}
+        <span class="state-orb__badge"><i class="bi {% if variant == 'not_found' %}bi-question-lg{% else %}bi-x-lg{% endif %}"></i></span>
+      </div>
+    </header>
+
+    <section class="state-body">
+      <span class="state-code">ERROR {{ code }}</span>
+      {% if variant == 'not_found' %}
+        <h1>We could not find that page</h1>
+        <p class="text-muted">The link may be broken or the page may have moved. Let us take you somewhere useful.</p>
+      {% else %}
+        <h1>This page is not accessible to you</h1>
+        <p class="text-muted">
+          {% if user.is_authenticated %}
+            This area belongs to a different part of E-Wellness, so your account cannot open it.
+          {% else %}
+            Please sign in with your registered mobile number to continue.
+          {% endif %}
+        </p>
+
+        {% if user.is_authenticated %}
+        <dl class="state-info">
+          <div><dt>Signed in as</dt><dd>{{ user.full_name|default:user.contact_number }}</dd></div>
+          <div><dt>Your role</dt><dd>{{ current_role_label }}</dd></div>
+          {% if required_roles %}<div><dt>Page is for</dt><dd>{{ required_roles|join:", " }}</dd></div>{% endif %}
+        </dl>
+        {% endif %}
+      {% endif %}
+
+      <div class="d-grid gap-2 {% if variant == 'not_found' %}mt-4{% endif %}">
+        <a class="btn btn-ew btn-ew-lg" href="{{ home_url }}">
+          <i class="bi bi-house-door-fill"></i>{% if user.is_authenticated %}Take me to my home{% else %}Go to login{% endif %}
+        </a>
+        {% if user.is_authenticated %}
+        <form method="post" action="{% url 'logout' %}">
+          {% csrf_token %}
+          <button class="btn btn-ew-outline btn-ew-lg w-100" type="submit"><i class="bi bi-box-arrow-right"></i>Sign out and switch account</button>
+        </form>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+</main>
+{% endblock %}

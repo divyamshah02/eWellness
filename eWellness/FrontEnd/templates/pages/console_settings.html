@@ -1,0 +1,17 @@
+{% extends 'layouts/console_page.html' %}
+{% load static %}
+
+{% block ccontent %}
+<div id="page" data-api="console-settings-api">
+  <div class="c-tabs" id="tabs" role="tablist" aria-label="Settings sections">
+    <button type="button" class="c-tab is-active" data-tab="platform" role="tab">Platform rules</button>
+    <button type="button" class="c-tab" data-tab="branches" role="tab">Branches</button>
+    <button type="button" class="c-tab" data-tab="categories" role="tab">Service categories</button>
+    <button type="button" class="c-tab" data-tab="activity" role="tab">Activity log</button>
+  </div>
+  <form class="c-filters" id="filters" role="search" hidden></form>
+  <div id="view"><div class="skeleton" style="height:260px;border-radius:18px"></div></div>
+</div>
+{% endblock %}
+
+{% block cjs %}<script src="{% static 'js/ew-console-settings.js' %}"></script>{% endblock %}

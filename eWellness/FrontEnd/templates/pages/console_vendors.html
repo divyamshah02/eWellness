@@ -1,0 +1,24 @@
+{% extends 'layouts/console_page.html' %}
+{% load static %}
+
+{% block ccontent %}
+<div id="page" data-api="console-vendor-api" data-approvals-url="{% url 'staff-approvals' %}">
+  <div id="counts"></div>
+  <div class="c-tabs" id="tabs" role="tablist" aria-label="Vendor sections">
+    <button type="button" class="c-tab is-active" data-tab="vendors" role="tab">Vendors</button>
+    <button type="button" class="c-tab" data-tab="tests" role="tab">Tests and prices</button>
+    <button type="button" class="c-tab" data-tab="keys" role="tab">API access</button>
+  </div>
+  <form class="c-filters" id="filters" role="search"></form>
+  <section class="c-card">
+    <div class="c-card__head"><h2 id="list-title">Vendors</h2><div class="d-flex gap-2 flex-wrap" id="actions"></div></div>
+    <div id="list"><div class="skeleton" style="height:240px;border-radius:14px"></div></div>
+    <div id="pager"></div>
+  </section>
+</div>
+{% endblock %}
+
+{% block cjs %}
+<script src="{% static 'js/ew-console-keys.js' %}"></script>
+<script src="{% static 'js/ew-console-vendors.js' %}"></script>
+{% endblock %}

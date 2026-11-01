@@ -1,0 +1,52 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{{ page_title }} | E-Wellness Console{% endblock %}
+{% block extra_css %}<link href="{% static 'css/ew-console.css' %}" rel="stylesheet">{% endblock %}
+{% block body_class %}console-body{% endblock %}
+
+{% block body %}
+<div class="c-shell">
+  <aside class="c-side offcanvas-lg offcanvas-start" tabindex="-1" id="c-side" aria-label="Console navigation">
+    <div class="c-side__head">
+      <a class="c-brand" href="{% url 'staff-home' %}">
+        <img src="{% static 'img/logo.png' %}" alt="" width="34" height="34">
+        <span>E-Wellness<small>Console</small></span>
+      </a>
+      <button type="button" class="btn-close btn-close-white d-lg-none" data-bs-dismiss="offcanvas" data-bs-target="#c-side" aria-label="Close menu"></button>
+    </div>
+    <nav class="c-nav">
+      {% for item in console_nav %}
+      <a class="c-nav__item {% if item.active %}is-active{% endif %}" href="{{ item.url }}" {% if item.active %}aria-current="page"{% endif %}>
+        <i class="bi {{ item.icon }}"></i><span>{{ item.label }}</span>
+      </a>
+      {% endfor %}
+    </nav>
+    <div class="c-side__foot">
+      <div class="c-user">
+        <span class="c-user__avatar">{{ user.first_name|default:"U"|slice:":1"|upper }}</span>
+        <div><b>{{ user.full_name|default:user.contact_number }}</b><small>{{ staff_role_label }}</small></div>
+      </div>
+      <form method="post" action="{% url 'logout' %}">{% csrf_token %}
+        <button type="submit" class="c-nav__item c-nav__item--btn"><i class="bi bi-box-arrow-right"></i><span>Sign out</span></button>
+      </form>
+    </div>
+  </aside>
+
+  <div class="c-main">
+    <header class="c-top">
+      <button type="button" class="c-top__menu d-lg-none" data-bs-toggle="offcanvas" data-bs-target="#c-side" aria-controls="c-side" aria-label="Open menu"><i class="bi bi-list"></i></button>
+      <h1 class="c-top__title">{{ page_title }}</h1>
+      <div class="c-top__actions" id="c-top-actions"></div>
+    </header>
+    <main class="c-content">{% block ccontent %}{% endblock %}</main>
+  </div>
+</div>
+<div id="c-toast-host" class="toast-container position-fixed bottom-0 end-0 p-3"></div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/ew-ui.js' %}"></script>
+<script src="{% static 'js/ew-console.js' %}"></script>
+{% block cjs %}{% endblock %}
+{% endblock %}

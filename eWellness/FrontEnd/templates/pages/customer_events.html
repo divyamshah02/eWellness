@@ -1,0 +1,27 @@
+{% extends 'layouts/app_shell.html' %}
+{% load static %}
+
+{% block title %}Wellness events | E-Wellness{% endblock %}
+{% block extra_css %}{{ block.super }}<link href="{% static 'css/ew-home.css' %}" rel="stylesheet"><link href="{% static 'css/ew-booking.css' %}" rel="stylesheet"><link href="{% static 'css/ew-account.css' %}" rel="stylesheet">{% endblock %}
+
+{% block content %}
+<div id="events" data-url="{% url 'customer-home-api-events' %}">
+  <header class="page-head">
+    <a class="back-btn" href="{% url 'customer-home' %}" aria-label="Back to home"><i class="bi bi-arrow-left"></i></a>
+    <div class="page-head__text"><h1>Wellness events</h1><p>Camps, webinars and workshops near you</p></div>
+  </header>
+  <div id="events-list" class="events-grid" aria-live="polite"></div>
+</div>
+{% endblock %}
+
+{% block overlays %}
+<div class="offcanvas offcanvas-bottom ew-sheet location-sheet" tabindex="-1" id="event-sheet" aria-labelledby="event-title" data-bs-backdrop="true">
+  <div class="offcanvas-body">
+    <button type="button" class="sheet-close" data-bs-dismiss="offcanvas" aria-label="Close"><i class="bi bi-x-lg"></i></button>
+    <span class="account-sheet__grip" aria-hidden="true"></span>
+    <div id="event-detail"></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}<script src="{% static 'js/ew-ui.js' %}"></script><script src="{% static 'js/ew-events.js' %}"></script>{% endblock %}

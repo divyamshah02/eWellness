@@ -1,0 +1,100 @@
+{% extends 'layouts/app_shell.html' %}
+{% load static %}
+
+{% block title %}Home | E-Wellness{% endblock %}
+{% block extra_css %}{{ block.super }}<link href="{% static 'css/ew-home.css' %}" rel="stylesheet">{% endblock %}
+
+{% block content %}
+<div id="home"
+     data-overview-url="{% url 'customer-home-api-overview' %}"
+     data-location-url="{% url 'customer-home-api-set-location' %}"
+     data-areas-url="{% url 'customer-home-api-areas' %}"
+     data-search-url="{% url 'customer-home-api-search' %}">
+
+  <section class="home-hero" aria-label="Welcome">
+    <img class="home-hero__mark" src="{% static 'img/logo.png' %}" alt="" aria-hidden="true">
+    <p class="home-hero__hello">Hello, {{ user.first_name|default:"there" }}</p>
+    <h1 class="home-hero__title">What care do you need today?</h1>
+
+    <button class="location-pill" type="button" id="location-pill" data-bs-toggle="offcanvas" data-bs-target="#location-sheet" aria-label="Change location">
+      <i class="bi bi-geo-alt-fill"></i>
+      <span id="location-label">Set your location</span>
+      <i class="bi bi-chevron-down"></i>
+    </button>
+
+    <div class="home-search">
+      <label class="ew-field home-search__field" for="home-search-input">
+        <i class="bi bi-search"></i>
+        <input id="home-search-input" type="search" inputmode="search" autocomplete="off" placeholder="Search tests, clinics, hospitals" aria-controls="search-results" aria-expanded="false">
+      </label>
+      <div class="search-results" id="search-results" role="listbox" hidden></div>
+    </div>
+  </section>
+
+  <section id="upcoming" aria-label="Upcoming appointment"></section>
+
+  <section class="home-section" aria-labelledby="cat-title">
+    <div class="home-section__head"><h2 id="cat-title">What are you looking for</h2></div>
+    <div class="category-grid" id="categories">
+      <div class="skeleton skeleton--tile"></div><div class="skeleton skeleton--tile"></div><div class="skeleton skeleton--tile"></div>
+    </div>
+  </section>
+
+  <section class="home-section" id="nearby" aria-labelledby="nearby-title">
+    <div class="home-section__head">
+      <h2 id="nearby-title">Nearby partners</h2>
+      <a class="home-section__meta" id="nearby-meta" href="{% url 'customer-nearby' %}"></a>
+    </div>
+    <div class="h-scroll" id="vendors">
+      <div class="skeleton skeleton--card"></div><div class="skeleton skeleton--card"></div>
+    </div>
+  </section>
+
+  <section class="home-section" aria-labelledby="tests-title">
+    <div class="home-section__head"><h2 id="tests-title">Popular near you</h2></div>
+    <div class="service-list" id="services">
+      <div class="skeleton skeleton--row"></div><div class="skeleton skeleton--row"></div>
+    </div>
+  </section>
+
+  <section class="home-section" id="events" aria-labelledby="events-title">
+    <div class="home-section__head"><h2 id="events-title">Wellness events</h2><a class="home-section__meta" href="{% url 'customer-events' %}">See all</a></div>
+    <div class="h-scroll" id="event-list">
+      <div class="skeleton skeleton--card"></div><div class="skeleton skeleton--card"></div>
+    </div>
+  </section>
+
+  <section class="support-card" id="support" aria-label="Help and support" hidden>
+    <div>
+      <h2>Need help choosing?</h2>
+      <p>Our care team can guide you to the right test or doctor.</p>
+    </div>
+    <div class="support-card__actions" id="support-actions"></div>
+  </section>
+</div>
+{% endblock %}
+
+{% block overlays %}
+<div class="offcanvas offcanvas-bottom ew-sheet location-sheet" tabindex="-1" id="location-sheet" aria-labelledby="location-sheet-title" data-bs-backdrop="true">
+  <div class="offcanvas-body">
+    <button type="button" class="sheet-close" data-bs-dismiss="offcanvas" aria-label="Close"><i class="bi bi-x-lg"></i></button>
+    <span class="account-sheet__grip" aria-hidden="true"></span>
+    <h2 id="location-sheet-title" class="location-sheet__title">Choose your location</h2>
+    <p class="text-muted">We use it to show partners and prices near you.</p>
+
+    <button class="btn btn-ew btn-ew-lg w-100" type="button" id="use-gps"><i class="bi bi-crosshair"></i><span>Use my current location</span></button>
+    <div class="ew-alert mt-3" id="location-alert" role="alert"><i class="bi bi-exclamation-circle-fill"></i><span></span></div>
+
+    <div class="location-sheet__divider"><span>or pick an area in Ahmedabad</span></div>
+    <label class="ew-field mb-3" for="area-filter">
+      <i class="bi bi-search"></i>
+      <input id="area-filter" type="search" placeholder="Search area" autocomplete="off">
+    </label>
+    <div class="area-grid" id="area-list"></div>
+  </div>
+</div>
+
+<div class="ew-toast" id="ew-toast" role="status" aria-live="polite"></div>
+{% endblock %}
+
+{% block extra_js %}<script src="{% static 'js/ew-home.js' %}"></script>{% endblock %}

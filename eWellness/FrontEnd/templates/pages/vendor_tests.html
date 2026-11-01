@@ -1,0 +1,31 @@
+{% extends 'layouts/vendor_page.html' %}
+{% load static %}
+
+{% block vcontent %}
+<div id="tests" data-list="{% url 'vendor-service-api-list-services' %}" data-options="{% url 'vendor-service-api-options' %}"
+     data-create="{% url 'vendor-service-api-create-service' %}" data-update="{% url 'vendor-service-api-update-service' %}"
+     data-active="{% url 'vendor-service-api-set-active' %}" data-discard="{% url 'vendor-service-api-discard-changes' %}"
+     data-delete="{% url 'vendor-service-api-delete-service' %}">
+  <div class="page-head">
+    <div class="page-head__text"><h1>Tests and services</h1><p>Rates, details and availability of what you offer.</p></div>
+    <button type="button" class="btn btn-ew" id="t-new"><i class="bi bi-plus-lg me-1"></i>Add test</button>
+  </div>
+
+  <div id="t-tabs" class="chip-row v-tabs-scroll" role="tablist" aria-label="Test status"></div>
+
+  <form class="v-filters" role="search" onsubmit="return false">
+    <input type="search" id="t-q" placeholder="Search by name or code" aria-label="Search tests" autocomplete="off">
+    <select id="t-category" aria-label="Service type"><option value="">All service types</option></select>
+    <select id="t-type" aria-label="Kind"><option value="">All kinds</option></select>
+    <select id="t-sort" aria-label="Sort">
+      <option value="name">Name A-Z</option><option value="recent">Recently updated</option>
+      <option value="price_low">Rate: low to high</option><option value="price_high">Rate: high to low</option>
+    </select>
+  </form>
+
+  <div id="t-list" class="v-svc-grid v-list" aria-live="polite"></div>
+  <div id="t-pager" class="v-pager"></div>
+</div>
+{% endblock %}
+
+{% block vjs %}<script src="{% static 'js/ew-vendor-tests.js' %}"></script>{% endblock %}
