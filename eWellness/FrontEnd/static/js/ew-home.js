@@ -121,15 +121,25 @@
       if (s.home_collection) tags.push('<span class="badge-soft">Home collection</span>');
       if (s.fasting_required) tags.push('<span class="badge-soft">Fasting</span>');
       if (s.report_tat_hours) tags.push('<span class="badge-soft">Report in ' + (s.report_tat_hours >= 24 ? Math.round(s.report_tat_hours / 24) + 'd' : s.report_tat_hours + 'h') + '</span>');
+      var where = [s.area, s.distance_km != null ? km(s.distance_km) : ''].filter(Boolean).map(esc).join(' &middot; ');
+      var hasDiscount = s.mrp && Number(s.mrp) > Number(s.price);
       return '<article class="service-card">' +
-        '<span class="service-card__icon"><i class="bi ' + (SERVICE_ICONS[s.service_type] || 'bi-clipboard2-pulse') + '"></i></span>' +
-        '<div class="service-card__body"><strong>' + esc(s.name) + '</strong>' +
-          '<small>' + esc(s.vendor_name) + ' &middot; ' + esc(s.area) + (s.distance_km != null ? ' &middot; ' + km(s.distance_km) : '') + '</small>' +
-          (tags.length ? '<div class="service-card__tags">' + tags.slice(0, 2).join('') + '</div>' : '') + '</div>' +
-        '<div class="service-card__buy">' +
-          '<span class="price">' + (s.mrp ? '<span class="price-mrp">' + rupee(s.mrp) + '</span>' : '') + rupee(s.price) + '</span>' +
-          (s.discount_percent ? '<span class="price-off">' + s.discount_percent + '% off</span><br>' : '') +
-          '<a class="btn btn-ew btn-book" href="/customer/partner/' + s.vendor_id + '/?s=' + s.id + '">Book</a>' +
+        '<div class="service-card__top">' +
+          '<span class="service-card__icon"><i class="bi ' + (SERVICE_ICONS[s.service_type] || 'bi-clipboard2-pulse') + '"></i></span>' +
+          '<div class="service-card__title">' +
+            '<h3>' + esc(s.name) + '</h3>' +
+            '<p class="service-card__vendor">' + esc(s.vendor_name) + '</p>' +
+            (where ? '<p class="service-card__where"><i class="bi bi-geo-alt-fill"></i>' + where + '</p>' : '') +
+          '</div>' +
+        '</div>' +
+        (tags.length ? '<div class="service-card__tags">' + tags.join('') + '</div>' : '') +
+        '<div class="service-card__foot">' +
+          '<div class="service-card__price">' +
+            '<span class="service-card__amount">' + rupee(s.price) + '</span>' +
+            (hasDiscount ? '<span class="service-card__mrp">' + rupee(s.mrp) + '</span>' : '') +
+            (s.discount_percent ? '<span class="service-card__off">' + s.discount_percent + '% off</span>' : '') +
+          '</div>' +
+          '<a class="btn btn-ew service-card__book" href="/customer/partner/' + s.vendor_id + '/?s=' + s.id + '" aria-label="Book ' + esc(s.name) + '">Book</a>' +
         '</div></article>';
     }).join('');
   }

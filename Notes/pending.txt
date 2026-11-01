@@ -1,0 +1,5 @@
+- decrease font size of customer side app as it is too zoomed in
+- when the vendor reschedules the appointment than customer doesnot get any notificaiton and who will approve this reschdule as it says awaiting approval but in customer side there is no approval flow - also in the dashboard ther should be 2 sections once for upcoming appointment (which is working) and thna this type of approval things whcih needs to be first
+
+- Let admin upload all the details through excel - new vendors (proper excel with a template and one even filled for reference) than to add customers smae template and one reference
+

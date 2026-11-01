@@ -86,6 +86,7 @@
     if (s.report_tat_hours) tags.push('<span>Report in ' + (s.report_tat_hours >= 24 ? Math.round(s.report_tat_hours / 24) + ' day' + (s.report_tat_hours >= 48 ? 's' : '') : s.report_tat_hours + ' hrs') + '</span>');
     tags.push('<span>' + esc(s.service_type_label) + '</span>');
 
+    const hasDiscount = s.mrp && Number(s.mrp) > Number(s.price);
     const hasMore = s.description || s.preparation || (s.includes && s.includes.length);
     let more = '';
     if (hasMore) {
@@ -96,11 +97,13 @@
     const selected = state.selected.has(s.id);
     return '<article class="svc-item' + (selected ? ' is-selected' : '') + '" data-id="' + s.id + '" role="checkbox" aria-checked="' + selected + '" tabindex="0">' +
       '<span class="svc-item__check" aria-hidden="true"><i class="bi bi-check-lg"></i></span>' +
-      '<div class="svc-item__body"><strong>' + esc(s.name) + '</strong><div class="svc-item__tags">' + tags.join('') + '</div>' +
-      (hasMore ? '<button type="button" class="link-btn" data-more aria-expanded="false">View details</button>' : '') + more + '</div>' +
-      '<div class="svc-item__price">' + (s.mrp ? '<span class="price-mrp">' + EW.rupee(s.mrp) + '</span>' : '') +
-      '<span class="price">' + EW.rupee(s.price) + '</span>' +
-      (s.discount_percent ? '<span class="price-off">' + s.discount_percent + '% off</span>' : '') + '</div></article>';
+      '<div class="svc-item__body"><strong class="svc-item__name">' + esc(s.name) + '</strong><div class="svc-item__tags">' + tags.join('') + '</div>' +
+      '<div class="svc-item__foot"><div class="svc-item__price">' +
+      '<span class="svc-item__amount">' + EW.rupee(s.price) + '</span>' +
+      (hasDiscount ? '<span class="svc-item__mrp">' + EW.rupee(s.mrp) + '</span>' : '') +
+      (s.discount_percent ? '<span class="svc-item__off">' + s.discount_percent + '% off</span>' : '') + '</div>' +
+      (hasMore ? '<button type="button" class="svc-item__toggle" data-more aria-expanded="false"><span>View details</span><i class="bi bi-chevron-down" aria-hidden="true"></i></button>' : '') +
+      '</div>' + more + '</div></article>';
   }
 
   function renderList() {
@@ -133,10 +136,10 @@
   function onListClick(e) {
     const more = e.target.closest('[data-more]');
     if (more) {
-      const panel = more.parentElement.querySelector('.svc-item__more');
+      const panel = more.closest('.svc-item__body').querySelector('.svc-item__more');
       panel.hidden = !panel.hidden;
       more.setAttribute('aria-expanded', String(!panel.hidden));
-      more.textContent = panel.hidden ? 'View details' : 'Hide details';
+      more.querySelector('span').textContent = panel.hidden ? 'View details' : 'Hide details';
       return;
     }
     const item = e.target.closest('.svc-item');
