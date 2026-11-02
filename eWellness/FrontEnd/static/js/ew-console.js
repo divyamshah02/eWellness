@@ -37,7 +37,7 @@
 
   const TONES = {
     success: ['completed', 'approved', 'paid', 'active', 'live', 'refunded', 'valid', 'yes'],
-    warning: ['pending', 'awaiting_vendor', 'draft', 'on_hold', 'unsettled', 'partial', 'unpaid', 'reschedule_pending', 'pending_payment'],
+    warning: ['pending', 'awaiting_vendor', 'draft', 'on_hold', 'unsettled', 'partial', 'unpaid', 'reschedule_pending', 'pending_payment', 'pending_review', 'partially_approved'],
     danger: ['cancelled', 'rejected', 'no_show', 'failed', 'refund_pending', 'revoked', 'expired', 'inactive'],
     info: ['confirmed', 'submitted', 'partially_paid'],
   };
@@ -68,7 +68,7 @@
   C.table = function (cols, rows, opts) {
     opts = opts || {};
     if (!rows || !rows.length) return C.empty(opts.empty || 'No records match these filters.');
-    const head = cols.map(function (c) { return '<th' + (c.num ? ' class="num"' : '') + '>' + esc(c.label) + '</th>'; }).join('');
+    const head = cols.map(function (c) { return '<th' + (c.num ? ' class="num"' : '') + '>' + (c.headHtml || esc(c.label)) + '</th>'; }).join('');
     const body = rows.map(function (r, i) {
       const cells = cols.map(function (c) {
         const v = c.render ? c.render(r, i) : esc(r[c.key] == null || r[c.key] === '' ? '-' : r[c.key]);

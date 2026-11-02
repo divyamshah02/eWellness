@@ -3,9 +3,16 @@
 
 {% block ccontent %}
 <div id="page" data-api="console-dashboard-api" data-appointments-url="{% url 'staff-appointments' %}" data-finance-url="{% url 'staff-finance' %}"
-     data-approvals-url="{% url 'staff-approvals' %}">
+     data-approvals-url="{% url 'staff-approvals' %}" data-vendors-url="{% url 'staff-vendors' %}">  
   <form class="c-filters" id="filters" role="search"></form>
   <div id="kpis"><div class="skeleton" style="height:96px;border-radius:18px"></div></div>
+  <section class="c-card c-queue-card" id="approvals-card" hidden aria-labelledby="approvals-title">
+    <div class="c-card__head">
+      <h2 id="approvals-title">Needs your approval <span class="c-queue-count" id="approvals-count"></span></h2>
+      <a class="c-btn c-btn--ghost c-btn--sm" href="{% url 'staff-approvals' %}">Open approvals</a>
+    </div>
+    <div id="approvals" class="c-queue"></div>
+  </section>
   <div class="c-grid2">
     <div>
       <section class="c-card"><div class="c-card__head"><h2>Bookings per day</h2><span class="text-muted small" id="trend-note"></span></div><div id="trend"></div></section>

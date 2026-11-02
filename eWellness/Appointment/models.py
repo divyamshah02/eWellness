@@ -282,6 +282,8 @@ class RescheduleRequest(models.Model):
     new_start_time = models.TimeField()
     new_end_time = models.TimeField(null=True, blank=True)
     reason = models.CharField(max_length=255, blank=True)
+    is_counter = models.BooleanField(
+        default=False, help_text='The customer answered a partner proposal by suggesting another time. The original time is not available.')
     status = models.CharField(max_length=15, choices=STATUS_CHOICES, default=STATUS_PENDING, db_index=True)
     responded_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(default=timezone.now)

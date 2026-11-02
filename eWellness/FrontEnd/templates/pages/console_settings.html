@@ -9,6 +9,12 @@
     <button type="button" class="c-tab" data-tab="categories" role="tab">Service categories</button>
     <button type="button" class="c-tab" data-tab="activity" role="tab">Activity log</button>
   </div>
+  <div class="c-search" id="settings-search-wrap" role="search">
+    <i class="bi bi-search" aria-hidden="true"></i>
+    <input type="search" id="settings-search" class="form-control" placeholder="Search platform rules" aria-label="Search settings" autocomplete="off">
+    <button type="button" class="c-search__clear" id="settings-search-clear" aria-label="Clear search" hidden><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+  </div>
+  <p class="c-search__count" id="settings-search-count" aria-live="polite" hidden></p>
   <form class="c-filters" id="filters" role="search" hidden></form>
   <div id="view"><div class="skeleton" style="height:260px;border-radius:18px"></div></div>
 </div>

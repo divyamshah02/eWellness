@@ -23,8 +23,12 @@
     if (justPaid && a.payment_status === 'paid') return 'Payment received. Your booking reference is ' + a.reference + '.';
     switch (a.status) {
       case 'pending_payment': return 'Complete the payment to confirm your slot.';
-      case 'awaiting_vendor': return 'The partner is confirming your slot. We will notify you.';
-      case 'confirmed': return 'Your slot is confirmed. Please arrive 10 minutes early.';
+      case 'awaiting_vendor': return 'Your payment is received. The appointment is booked once the partner approves it, and we will notify you.';
+      case 'confirmed': return 'The partner approved your appointment. Please arrive 10 minutes early.';
+      case 'reschedule_pending':
+        return a.pending_reschedule && a.pending_reschedule.by === 'vendor'
+          ? 'The partner is not available at your original time and proposed a new one. Accept it, or suggest another time.'
+          : 'Your new time is waiting for the partner to approve it.';
       case 'cancelled': return 'This appointment was cancelled.';
       case 'expired': return 'The payment window closed and the slot was released.';
       default: return 'Reference ' + a.reference;
@@ -35,6 +39,26 @@
     return '<div class="detail-row"><i class="bi ' + icon + '"></i><div><small>' + label + '</small><strong>' + esc(value) + '</strong></div></div>';
   }
 
+  function documentUrl(d, download) {
+    return root.dataset.documentUrl + '?appointment_id=' + data.id + '&document_id=' + d.id + (download ? '&download=1' : '');
+  }
+
+  function reportsPanel(a) {
+    const docs = a.documents || [];
+    if (!docs.length) {
+      return a.status === 'completed'
+        ? '<section class="panel" id="reports"><h2>Reports</h2><p class="report-empty">Your report will appear here as soon as the centre submits it.</p></section>'
+        : '';
+    }
+    return '<section class="panel" id="reports"><h2>Your reports</h2><div class="report-list">' + docs.map(function (d) {
+      return '<div class="report-item"><i class="bi ' + (d.is_image ? 'bi-file-earmark-image' : 'bi-file-earmark-pdf') + '" aria-hidden="true"></i>' +
+        '<div class="report-item__body"><strong>' + esc(d.title) + '</strong><small>' + esc(d.type_label) + ' &middot; ' + esc(d.size) + ' &middot; ' + esc(d.uploaded_at) + '</small>' +
+        (d.remarks ? '<small>' + esc(d.remarks) + '</small>' : '') + '</div>' +
+        '<div class="report-item__actions"><button type="button" class="btn btn-ew" data-view-doc="' + d.id + '"><i class="bi bi-eye"></i>View</button>' +
+        '<a class="btn btn-ew-outline" href="' + esc(documentUrl(d, true)) + '" download aria-label="Download ' + esc(d.title) + '"><i class="bi bi-download"></i></a></div></div>';
+    }).join('') + '</div></section>';
+  }
+
   function render(a) {
     data = a;
     refEl.textContent = a.reference;
@@ -42,7 +66,27 @@
     const good = a.payment_status === 'paid' && !bad;
     const patient = a.patient.name + (a.patient.age != null ? ', ' + a.patient.age + ' yrs' : '') + (a.patient.gender ? ', ' + a.patient.gender : '');
 
+    const pr = a.pending_reschedule;
+    const asksCustomer = !!pr && pr.by === 'vendor';
+    const changeBanner = pr
+      ? '<section class="panel approval-panel"><h2>' + (asksCustomer ? 'Partner proposed a new time' : 'Waiting for partner approval') + '</h2>' +
+        '<div class="approval-card__times"><div><dt>Current</dt><dd class="is-old">' + esc(pr.old_date_label + ', ' + pr.old_time) + '</dd></div>' +
+        '<div><dt>' + (asksCustomer ? 'Proposed' : 'You asked for') + '</dt><dd class="is-new">' + esc(pr.date_label + ', ' + pr.time) + '</dd></div></div>' +
+        (pr.reason ? '<p class="approval-card__reason">&ldquo;' + esc(pr.reason) + '&rdquo;</p>' : '') +
+        (asksCustomer
+          ? '<p class="approval-card__reason">The original time is no longer available with the partner.</p>' +
+            '<div class="approval-card__actions"><button type="button" class="btn btn-ew" data-respond="1">Accept new time</button>' +
+            '<button type="button" class="btn btn-ew-outline" data-bs-toggle="offcanvas" data-bs-target="#resched-sheet">Suggest another time</button></div>'
+          : (pr.is_counter
+            ? '<p class="approval-card__reason">The partner will approve your suggested time. We will email you as soon as they answer.</p>'
+            : '<div class="approval-card__actions"><button type="button" class="btn btn-ew-outline" data-respond="0">Withdraw request</button></div>')) +
+        '</section>'
+      : '';
+
     const actions = [];
+    const reports = (a.documents || []);
+    const mainReport = reports.filter(function (d) { return d.type === 'report'; })[0] || reports[0];
+    if (mainReport) actions.push('<button class="btn btn-ew" type="button" data-view-doc="' + mainReport.id + '"><i class="bi bi-file-earmark-medical me-2"></i>View report</button>');
     if (a.pay_url) actions.push('<a class="btn btn-ew btn-ew-lg" href="' + esc(a.pay_url) + '"><i class="bi bi-credit-card me-2"></i>Complete payment</a>');
     if (a.can_reschedule) actions.push('<button class="btn btn-ew-outline btn" type="button" data-bs-toggle="offcanvas" data-bs-target="#resched-sheet"><i class="bi bi-calendar2-week me-1"></i>Reschedule</button>');
     if (a.vendor.phone) actions.push('<a class="btn btn-ew-outline btn" href="tel:' + esc(a.vendor.phone) + '"><i class="bi bi-telephone-fill me-1"></i>Call partner</a>');
@@ -67,7 +111,7 @@
       '<section class="status-hero' + (good ? ' is-success' : '') + (bad ? ' is-warn' : '') + '">' +
       '<div class="status-hero__icon"><i class="bi ' + (ICONS[a.status] || 'bi-calendar-check') + '"></i></div>' +
       '<h1>' + esc(a.status_label) + '</h1><p>' + esc(heroCopy(a)) + '</p></section>' +
-      '<div class="book-layout mt-3"><div>' +
+      '<div class="book-layout mt-3"><div>' + changeBanner + reportsPanel(a) +
       '<section class="panel"><h2>Visit details</h2><div class="detail-list">' +
       row('bi-hospital', 'Partner', a.vendor.name) +
       row('bi-calendar-check', 'When', a.date_label + ', ' + a.time) +
@@ -95,7 +139,37 @@
       return;
     }
     render(res.data);
+    const wantsSuggest = new URLSearchParams(window.location.search).get('suggest') === '1';
+    const pr = res.data.pending_reschedule;
+    if (wantsSuggest && pr && pr.by === 'vendor') bootstrap.Offcanvas.getOrCreateInstance(sheetEl).show();
   }
+
+  body.addEventListener('click', function (event) {
+    const view = event.target.closest('[data-view-doc]');
+    if (!view || !data) return;
+    const doc = (data.documents || []).filter(function (d) { return String(d.id) === view.dataset.viewDoc; })[0];
+    if (!doc) return;
+    EW.openDocument({
+      url: documentUrl(doc), downloadUrl: documentUrl(doc, true), title: doc.title,
+      subtitle: doc.type_label + ' \u00b7 ' + doc.size, filename: doc.filename,
+      type: doc.is_pdf ? 'pdf' : (doc.is_image ? 'image' : undefined),
+    });
+  });
+
+  body.addEventListener('click', async function (event) {
+    const btn = event.target.closest('button[data-respond]');
+    if (!btn || !data) return;
+    const accept = btn.dataset.respond === '1';
+    body.querySelectorAll('button[data-respond]').forEach(function (b) { b.disabled = true; });
+    const res = await EW.api(root.dataset.respondUrl, { method: 'POST', data: { appointment_id: data.id, accept: accept } });
+    if (!res.success) {
+      body.querySelectorAll('button[data-respond]').forEach(function (b) { b.disabled = false; });
+      EW.toast(res.error || 'Could not save your answer. Please try again.');
+      return;
+    }
+    render(res.data);
+    EW.toast(accept ? 'New time accepted.' : 'Done.');
+  });
 
   sheetEl.addEventListener('show.bs.offcanvas', function () {
     if (!picker) {
@@ -121,7 +195,7 @@
     }
     bootstrap.Offcanvas.getOrCreateInstance(sheetEl).hide();
     render(res.data);
-    EW.toast('Appointment rescheduled.');
+    EW.toast(res.data.status === 'reschedule_pending' ? 'Sent to the partner for approval.' : 'Appointment rescheduled.');
   });
 
   load();

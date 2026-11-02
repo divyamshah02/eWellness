@@ -31,8 +31,9 @@
       '<div class="v-svc__meta"><span>' + esc(s.service_type_label) + '</span><span>' + esc(s.service_category.name) + '</span>' +
       (s.code ? '<span>Code ' + esc(s.code) + '</span>' : '') + (s.fasting_required ? '<span>Fasting</span>' : '') +
       (s.home_collection_available ? '<span>Home collection</span>' : '') + (s.report_tat_hours ? '<span>Report in ' + s.report_tat_hours + 'h</span>' : '') + '</div>' +
-      '<div class="v-svc__prices"><div><small>MRP</small><b>' + EW.rupee(s.mrp) + '</b></div><div><small>Your rate</small><b>' + EW.rupee(s.vendor_price) + '</b></div>' +
-      '<div><small>GST</small><b>' + (s.gst_percent > 0 ? s.gst_percent + '%' + (s.price_includes_gst ? ' incl.' : ' extra') : 'None') + '</b></div></div>' + note +
+      '<div class="v-svc__prices"><div><small>MRP (customer pays)</small><b>' + EW.rupee(s.mrp) + '</b></div><div><small>Your rate (excl. GST)</small><b>' + EW.rupee(s.vendor_price) + '</b></div>' +
+      '<div><small>GST ' + (s.gst_percent > 0 ? s.gst_percent + '%' : '') + '</small><b>' + (s.gst_amount > 0 ? EW.rupee(s.gst_amount) : 'None') + '</b></div>' +
+      '<div><small>You receive</small><b>' + EW.rupee(s.payable) + '</b></div></div>' + note +
       '<div class="v-svc__actions"><button class="btn btn-ew-outline" data-act="edit" data-id="' + s.id + '"><i class="bi bi-pencil me-1"></i>Edit</button>' +
       '<button class="btn btn-ew-outline" data-act="toggle" data-id="' + s.id + '">' + (s.active ? 'Deactivate' : 'Activate') + '</button>' +
       (changes ? '<button class="btn btn-ew-outline" data-act="discard" data-id="' + s.id + '">Discard edits</button>' : '') +
@@ -55,7 +56,7 @@
 
   function formModal(s) {
     const editing = !!s;
-    const v = s || { service_type: 'test', gst_percent: options.default_gst, price_includes_gst: false, duration_minutes: 30, includes: [] };
+    const v = s || { service_type: 'test', gst_percent: options.default_gst, duration_minutes: 30, includes: [] };
     const m = V.modal(editing ? 'Edit test' : 'Add a test',
       '<form id="svc-form" novalidate>' +
       V.field('Name', '<input name="name" class="v-input" maxlength="250" required value="' + esc(v.name || '') + '">') +
@@ -64,8 +65,8 @@
       V.field('Kind', '<select name="service_type" class="v-input">' + V.options(options.types, v.service_type) + '</select>') +
       V.field('Test group', '<select name="category_id" class="v-input"><option value="">None</option>' + V.options(options.test_categories, s && s.category && s.category.id, 'id', 'name') + '</select>') +
       V.field('Code', '<input name="code" class="v-input" maxlength="60" value="' + esc(v.code || '') + '">') +
-      V.field('MRP (Rs)', '<input name="mrp" type="number" min="0" step="0.01" class="v-input" required value="' + esc(v.mrp || '') + '">') +
-      V.field('Your rate (Rs)', '<input name="vendor_price" type="number" min="0" step="0.01" class="v-input" required value="' + esc(v.vendor_price || '') + '">', 'The amount you receive. Cannot exceed MRP.') +
+      V.field('MRP (Rs)', '<input name="mrp" type="number" min="0.01" step="0.01" class="v-input" required value="' + esc(v.mrp || '') + '">', 'The price the customer pays, before GST. GST is added on top at checkout.') +
+      V.field('Your rate before GST (Rs)', '<input name="vendor_price" type="number" min="0" step="0.01" class="v-input" required value="' + esc(v.vendor_price || '') + '">', 'What you receive from E-Wellness, before GST. GST is added on top if your centre is GST registered. Cannot exceed MRP.') +
       V.field('GST %', '<input name="gst_percent" type="number" min="0" max="100" step="0.01" class="v-input" value="' + esc(v.gst_percent) + '">') +
       V.field('Duration (minutes)', '<input name="duration_minutes" type="number" min="5" max="480" class="v-input" value="' + esc(v.duration_minutes) + '">') +
       V.field('Report time (hours)', '<input name="report_tat_hours" type="number" min="0" class="v-input" value="' + esc(v.report_tat_hours == null ? '' : v.report_tat_hours) + '">') +
@@ -75,7 +76,6 @@
       V.field('Preparation instructions', '<textarea name="preparation_instructions" class="v-input" rows="2" maxlength="1000">' + esc(v.preparation_instructions || '') + '</textarea>') +
       '<div class="v-field v-field--check"><input type="checkbox" name="fasting_required" id="c1"' + (v.fasting_required ? ' checked' : '') + '><label for="c1" class="form-label m-0">Fasting required</label></div>' +
       '<div class="v-field v-field--check"><input type="checkbox" name="home_collection_available" id="c2"' + (v.home_collection_available ? ' checked' : '') + '><label for="c2" class="form-label m-0">Home collection available</label></div>' +
-      '<div class="v-field v-field--check"><input type="checkbox" name="price_includes_gst" id="c3"' + (v.price_includes_gst ? ' checked' : '') + '><label for="c3" class="form-label m-0">My rate already includes GST</label></div>' +
       '<p class="v-help">' + (options.auto_approve ? 'Changes go live straight away.' : 'New tests and rate changes are reviewed before customers see them.') + '</p></form>',
       '<button class="btn btn-ew-outline" data-bs-dismiss="modal">Cancel</button><button class="btn btn-ew" id="svc-save">' + (editing ? 'Save changes' : 'Add test') + '</button>');
 
@@ -92,7 +92,6 @@
         fasting_required: f.elements.fasting_required.checked, home_collection_available: f.elements.home_collection_available.checked,
         report_tat_hours: num('report_tat_hours'), duration_minutes: num('duration_minutes') || 30,
         mrp: val('mrp'), vendor_price: val('vendor_price'), gst_percent: val('gst_percent') || '0',
-        price_includes_gst: f.elements.price_includes_gst.checked,
       };
       if (editing) payload.service_id = s.id;
       EW.setBusy(e.currentTarget, true, 'Saving');

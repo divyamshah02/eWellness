@@ -53,7 +53,23 @@ class CustomerHomeViewSet(viewsets.ViewSet):
     @handle_exceptions
     @check_authentication('customer')
     def events(self, request):
-        return success_response(services.list_events())
+        return success_response(services.list_events(request.user, request.build_absolute_uri('/').rstrip('/')))
+
+    @action(detail=False, methods=['post'], url_path='event-register')
+    @handle_exceptions
+    @check_authentication('customer')
+    def event_register(self, request):
+        origin = request.build_absolute_uri('/').rstrip('/')
+        return success_response(
+            services.register_for_event(request.user, request.data.get('event_id'), request.data.get('participants'), origin),
+            message='Registration saved.')
+
+    @action(detail=False, methods=['post'], url_path='event-cancel')
+    @handle_exceptions
+    @check_authentication('customer')
+    def event_cancel(self, request):
+        return success_response(services.cancel_event_registration(request.user, request.data.get('registration_id')),
+                                message='Registration cancelled.')
 
     @action(detail=False, methods=['get'], url_path='search')
     @handle_exceptions

@@ -132,7 +132,7 @@
       ' &middot; completed visits not yet in a payout</span></div><div class="d-flex gap-2 flex-wrap">' + exportBtn('payables', 'Reconciled Excel for this period') +
       '<button type="button" class="c-btn" id="make-payouts"><i class="bi bi-cash-coin"></i> Create payouts for selected</button></div></div>' +
       C.table([
-        { label: '<input type="checkbox" class="form-check-input" id="sel-all" aria-label="Select all">', render: function (r) { return '<input type="checkbox" class="form-check-input pick" value="' + r.vendor_id + '" aria-label="Select ' + esc(r.vendor) + '">'; } },
+        { label: 'Select', headHtml: '<input type="checkbox" class="form-check-input" id="sel-all" aria-label="Select all">', render: function (r) { return '<input type="checkbox" class="form-check-input pick" value="' + r.vendor_id + '" aria-label="Select ' + esc(r.vendor) + '">'; } },
         { label: 'Vendor', render: function (r) { return '<b>' + esc(r.vendor) + '</b><span class="sub">' + esc(r.vendor_code) + (r.gst_number ? ' &middot; GST ' + esc(r.gst_number) : ' &middot; Not GST registered') + '</span>'; } },
         { label: 'Bookings', num: true, key: 'appointments' },
         { label: 'Customer total', num: true, render: function (r) { return C.money2(r.customer_total); } },

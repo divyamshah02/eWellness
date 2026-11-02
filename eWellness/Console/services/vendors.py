@@ -260,6 +260,13 @@ def service_detail(service_id):
     data.update({
         'service_category_id': s.service_category_id, 'test_category_id': s.category_id,
         'pending_changes': s.pending_changes, 'rejection_reason': s.rejection_reason,
+        'pricing': {
+            'customer_base': num(s.base_amount), 'customer_gst': num(s.gst_amount), 'customer_total': num(s.payable_amount),
+            'vendor_rate': num(s.vendor_price), 'vendor_gst': num(s.vendor_gst_amount), 'vendor_payable': num(s.vendor_payable_amount),
+            'platform_share': num(s.base_amount - Decimal(s.vendor_price)),
+            'net_gst': num(s.gst_amount - s.vendor_gst_amount),
+            'vendor_gst_registered': s.vendor.gst_registered,
+        },
         'history': [{
             'old_vendor_price': num(h.old_vendor_price) if h.old_vendor_price is not None else None,
             'new_vendor_price': num(h.new_vendor_price), 'new_customer_price': num(h.new_customer_price),
@@ -283,6 +290,14 @@ def _normalise(data):
     return out
 
 
+def _require_pricing(service):
+    """MRP is the price the customer pays before GST, so it must exist and cover what we pay the vendor."""
+    if not service.mrp or service.mrp <= 0:
+        raise common.ServiceError("MRP is required. It is the price the customer pays before GST.")
+    if Decimal(service.vendor_price or 0) > service.mrp:
+        raise common.ServiceError("The vendor price cannot be higher than the MRP.")
+
+
 def _record_price(service, actor, old_vendor, old_customer, reason):
     VendorServicePriceHistory.objects.create(
         service=service, old_vendor_price=old_vendor, new_vendor_price=service.vendor_price,
@@ -298,8 +313,7 @@ def create_service(actor, data):
     service = VendorService(vendor=vendor, status=VendorService.STATUS_APPROVED, submitted_via=VendorService.SOURCE_STAFF,
                             reviewed_by=actor, reviewed_at=timezone.now())
     common.apply_fields(service, data, SERVICE_FIELDS)
-    if 'customer_price' not in data:
-        service.customer_price = 0
+    _require_pricing(service)
     if not service.gst_percent and 'gst_percent' not in data:
         service.gst_percent = PlatformSetting.get_solo().default_gst_rate
     if data.get('service_category_id'):
@@ -319,9 +333,8 @@ def update_service(actor, service_id, data):
     service = _get_service(service_id)
     old_vendor, old_customer = service.vendor_price, service.customer_price
     data = _normalise(data)
-    if any(f in data for f in ('vendor_price', 'markup_type', 'markup_value')) and 'customer_price' not in data:
-        service.customer_price = 0
     common.apply_fields(service, data, SERVICE_FIELDS)
+    _require_pricing(service)
     if 'service_category_id' in data:
         service.service_category = ServiceCategory.objects.filter(pk=data['service_category_id']).first()
     if 'test_category_id' in data:

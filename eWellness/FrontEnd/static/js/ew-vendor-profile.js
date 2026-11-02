@@ -82,7 +82,7 @@
     document.getElementById('p-sub').textContent = profile.category + ' \u00b7 ' + profile.code;
     document.getElementById('p-status').innerHTML = V.badge(profile.approval_label, profile.approval_status);
     body.innerHTML = '<div class="v-cols v-cols--detail"><div>' + profileForm(profile) + '</div><div>' + infoPanel(profile) + availabilityPanel(availability) + blocksPanel(availability) +
-      '<form method="post" action="' + root.dataset.logout + '" class="mb-4"><input type="hidden" name="csrfmiddlewaretoken" value="' + esc(root.querySelector('[name=csrfmiddlewaretoken]').value) + '">' +
+      '<form method="post" action="' + root.dataset.logout + '" class="mb-4" data-logout-form><input type="hidden" name="csrfmiddlewaretoken" value="' + esc(root.querySelector('[name=csrfmiddlewaretoken]').value) + '">' +
       '<button type="submit" class="btn btn-ew-danger w-100"><i class="bi bi-box-arrow-right me-1"></i>Log out</button></form></div></div>';
   }
 
@@ -100,6 +100,7 @@
   }
 
   body.addEventListener('submit', async function (e) {
+    if (e.target.hasAttribute('data-logout-form')) return;
     e.preventDefault();
     if (e.target.id === 'profile-form') {
       const f = e.target.elements, btn = document.getElementById('profile-save');

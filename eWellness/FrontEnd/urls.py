@@ -35,5 +35,7 @@ urlpatterns = [
     path('staff/vendors/', views.StaffVendorsView.as_view(), name='staff-vendors'),
     path('staff/approvals/', views.StaffApprovalsView.as_view(), name='staff-approvals'),
     path('staff/partners/', views.StaffPartnersView.as_view(), name='staff-partners'),
+    path('staff/imports/', views.StaffImportsView.as_view(), name='staff-imports'),
+    path('staff/events/', views.StaffEventsView.as_view(), name='staff-events'),
     path('staff/settings/', views.StaffSettingsView.as_view(), name='staff-settings'),
 ]

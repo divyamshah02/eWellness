@@ -100,6 +100,7 @@
       '<div class="svc-item__body"><strong class="svc-item__name">' + esc(s.name) + '</strong><div class="svc-item__tags">' + tags.join('') + '</div>' +
       '<div class="svc-item__foot"><div class="svc-item__price">' +
       '<span class="svc-item__amount">' + EW.rupee(s.price) + '</span>' +
+      (Number(s.gst_percent) > 0 ? '<span class="price-gst">+ ' + Number(s.gst_percent) + '% GST</span>' : '') +
       (hasDiscount ? '<span class="svc-item__mrp">' + EW.rupee(s.mrp) + '</span>' : '') +
       (s.discount_percent ? '<span class="svc-item__off">' + s.discount_percent + '% off</span>' : '') + '</div>' +
       (hasMore ? '<button type="button" class="svc-item__toggle" data-more aria-expanded="false"><span>View details</span><i class="bi bi-chevron-down" aria-hidden="true"></i></button>' : '') +

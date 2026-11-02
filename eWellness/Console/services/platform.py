@@ -7,7 +7,7 @@ from Console import common
 from Core.models import ActivityLog, Branch, PlatformSetting, ServiceCategory
 
 GROUPS = [
-    ('Vendor data approval', ['auto_approve_vendor_data', 'auto_approve_partner_vendors', 'require_vendor_acceptance']),
+    ('Vendor data approval', ['auto_approve_vendor_data', 'auto_approve_partner_vendors']),
     ('Booking and rescheduling', [
         'allow_multiple_services_per_appointment', 'allow_customer_reschedule', 'allow_vendor_reschedule',
         'vendor_reschedule_needs_customer_confirmation', 'reschedule_cutoff_hours', 'max_reschedules_per_appointment',
@@ -22,7 +22,7 @@ GROUPS = [
     ('Pricing and reports', ['default_gst_rate', 'auto_release_reports']),
     ('Support contacts', ['support_phone', 'support_whatsapp', 'support_email']),
 ]
-SKIP = {'id', 'updated_at', 'updated_by'}
+SKIP = {'id', 'updated_at', 'updated_by', 'require_vendor_acceptance'}
 
 
 def _fields():

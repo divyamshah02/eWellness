@@ -29,10 +29,10 @@ class PaymentViewSet(viewsets.ViewSet):
     @handle_exceptions
     @check_authentication('customer')
     def verify(self, request):
-        appointment = services.verify_payment(
+        confirmed = services.verify_payment(
             request.user, _token(request), request.data.get('razorpay_order_id', ''),
             request.data.get('razorpay_payment_id', ''), request.data.get('razorpay_signature', ''))
-        return success_response({'appointment_id': appointment.id, 'redirect': f'/customer/appointment/{appointment.id}/?paid=1'})
+        return success_response({'appointment_id': confirmed.id, 'redirect': services.success_redirect(confirmed)})
 
     @action(detail=False, methods=['post'], url_path='webhook', authentication_classes=[], permission_classes=[AllowAny])
     @handle_exceptions
@@ -44,5 +44,5 @@ class PaymentViewSet(viewsets.ViewSet):
     @handle_exceptions
     @check_authentication('customer')
     def test_pay(self, request):
-        appointment = services.test_pay(request.user, _token(request))
-        return success_response({'appointment_id': appointment.id, 'redirect': f'/customer/appointment/{appointment.id}/?paid=1'})
+        confirmed = services.test_pay(request.user, _token(request))
+        return success_response({'appointment_id': confirmed.id, 'redirect': services.success_redirect(confirmed)})

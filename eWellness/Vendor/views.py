@@ -91,6 +91,15 @@ class VendorAppointmentViewSet(VendorBaseViewSet):
         services.propose_reschedule(request.user, appointment, data['date'], data['time'], data['reason'])
         return self._detail(appointment)
 
+    @action(detail=False, methods=['post'], url_path='reschedule-answer')
+    @handle_exceptions
+    @check_authentication('vendor')
+    def reschedule_answer(self, request):
+        data = _validated(sz.RescheduleAnswerSerializer, request.data)
+        appointment = self._appointment(request, data['appointment_id'])
+        services.respond_customer_reschedule(request.user, appointment, data['accept'], data['reason'])
+        return self._detail(appointment)
+
     @action(detail=False, methods=['get'], url_path='slots')
     @handle_exceptions
     @check_authentication('vendor')
@@ -148,7 +157,7 @@ class VendorAppointmentViewSet(VendorBaseViewSet):
             services.get_vendor(request.user), _int_param(request, 'appointment_id'), _int_param(request, 'document_id'))
         return FileResponse(
             document.file.open('rb'), content_type=document.content_type or 'application/octet-stream',
-            filename=document.original_filename)
+            filename=document.original_filename, as_attachment=request.query_params.get('download') == '1')
 
 
 class VendorServiceViewSet(VendorBaseViewSet):

@@ -89,9 +89,15 @@
     el.review.innerHTML = rows.map(function (r) {
       return '<div class="detail-row"><i class="bi ' + r[0] + '"></i><div><small>' + r[1] + '</small><strong>' + esc(r[2]) + '</strong></div></div>';
     }).join('');
-    const note = state.quote && (state.quote.fasting || state.quote.preparation);
+    const prep = state.quote && Array.isArray(state.quote.preparation) ? state.quote.preparation : [];
+    const note = state.quote && (state.quote.fasting || prep.length);
     el.fasting.hidden = !note;
-    if (note) el.fasting.querySelector('span').textContent = state.quote.preparation || 'Fasting is required for one or more selected tests.';
+    if (!note) return;
+    const fastingLine = state.quote.fasting ? '<strong>Fasting is required for one or more selected tests.</strong>' : '<strong>Before you go</strong>';
+    const lines = prep.map(function (p) {
+      return '<li>' + (prep.length > 1 ? '<b>' + esc(p.name) + ':</b> ' : '') + esc(p.text) + '</li>';
+    }).join('');
+    el.fasting.querySelector('span').innerHTML = fastingLine + (lines ? '<ul class="notice__list">' + lines + '</ul>' : '');
   }
 
   function setStep(n) {

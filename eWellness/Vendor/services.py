@@ -73,13 +73,41 @@ def _log(user, action, entity, entity_id, description):
 def _vendor_appointments(vendor):
     return (Appointment.objects.filter(vendor=vendor)
             .exclude(status__in=[Appointment.STATUS_PENDING_PAYMENT, Appointment.STATUS_EXPIRED])
-            .select_related('customer', 'service_category').prefetch_related('items'))
+            .select_related('customer', 'service_category').prefetch_related('items', 'reschedules'))
+
+
+def _customer_request_ids():
+    return RescheduleRequest.objects.filter(
+        status=RescheduleRequest.STATUS_PENDING, requested_by_role='customer').values('appointment_id')
+
+
+def _pending_change(a):
+    if a.status != Appointment.STATUS_RESCHEDULE_PENDING:
+        return None
+    return next((r for r in a.reschedules.all() if r.status == RescheduleRequest.STATUS_PENDING), None)
+
+
+def _is_customer_request_open(appointment):
+    pending = appt.pending_reschedule(appointment) if appointment.status == Appointment.STATUS_RESCHEDULE_PENDING else None
+    return bool(pending and pending.requested_by_role != 'vendor')
+
+
+def _change_row(r):
+    if not r:
+        return None
+    return {
+        'is_counter': r.is_counter,
+        'by': 'vendor' if r.requested_by_role == 'vendor' else 'customer',
+        'old_date': r.old_date.strftime('%a, %d %b'), 'old_time': _time_label(r.old_start_time),
+        'new_date': r.new_date.strftime('%a, %d %b'), 'new_time': _time_label(r.new_start_time),
+        'reason': r.reason,
+    }
 
 
 def _tab_filter(tab, today):
     upcoming = Appointment.UPCOMING_STATUSES
     return {
-        'new': Q(status=Appointment.STATUS_AWAITING_VENDOR),
+        'new': Q(status=Appointment.STATUS_AWAITING_VENDOR) | Q(pk__in=_customer_request_ids()),
         'today': Q(scheduled_date=today, status__in=upcoming),
         'upcoming': Q(scheduled_date__gte=today, status__in=upcoming),
         'to_mark': Q(status=Appointment.STATUS_CONFIRMED, scheduled_date__lte=today),
@@ -91,7 +119,18 @@ def _tab_filter(tab, today):
 
 
 def _appointment_row(a):
+    change = _change_row(_pending_change(a))
+    if a.status == Appointment.STATUS_AWAITING_VENDOR:
+        action = 'Approve this booking'
+    elif change and change['by'] == 'customer':
+        action = 'Approve or suggest another time' if change['is_counter'] else 'Approve new time'
+    elif change:
+        action = 'Waiting for customer'
+    else:
+        action = ''
     return {
+        'change': change, 'action_label': action,
+        'needs_action': a.status == Appointment.STATUS_AWAITING_VENDOR or bool(change and change['by'] == 'customer'),
         'id': a.id, 'reference': a.reference_number, 'status': a.status, 'status_label': a.get_status_display(),
         'customer_name': a.customer.full_name or a.customer.contact_number,
         'patient_name': a.patient_name or a.customer.full_name,
@@ -164,6 +203,7 @@ def _serialize_document(doc):
         'status_label': doc.get_status_display(),
         'uploaded_at': timezone.localtime(doc.created_at).strftime('%d %b, %I:%M %p'),
         'is_image': doc.content_type.startswith('image/'),
+        'is_pdf': doc.content_type == 'application/pdf' or doc.original_filename.lower().endswith('.pdf'),
     }
 
 
@@ -176,9 +216,12 @@ def serialize_vendor_appointment(appointment):
     report_locked = appointment.report_status in (Appointment.REPORT_UPLOADED, Appointment.REPORT_RELEASED)
     can_reschedule = (
         config.allow_vendor_reschedule
-        and appointment.status in (Appointment.STATUS_AWAITING_VENDOR, Appointment.STATUS_CONFIRMED)
+        and (appointment.status in (Appointment.STATUS_AWAITING_VENDOR, Appointment.STATUS_CONFIRMED)
+             or _is_customer_request_open(appointment))
         and appointment.scheduled_date >= today)
     customer = appointment.customer
+    taxable = min(sum((i.vendor_price * i.quantity for i in appointment.items.all()), Decimal('0')),
+                  appointment.vendor_payable_amount)
     return {
         'id': appointment.id, 'reference': appointment.reference_number,
         'status': appointment.status, 'status_label': appointment.get_status_display(),
@@ -198,6 +241,7 @@ def serialize_vendor_appointment(appointment):
             'fasting': bool(i.service and i.service.fasting_required),
             'preparation': (i.service.preparation_instructions if i.service else ''),
         } for i in appointment.items.all()],
+        'taxable': _amt(taxable), 'gst': _amt(appointment.vendor_payable_amount - taxable),
         'payable': _amt(appointment.vendor_payable_amount),
         'settled': bool(appointment.vendor_payout_id),
         'vendor_remarks': appointment.vendor_remarks,
@@ -205,8 +249,11 @@ def serialize_vendor_appointment(appointment):
         'original': (f"{appointment.original_date:%d %b} at {_time_label(appointment.original_start_time)}"
                      if appointment.original_date else ''),
         'pending_reschedule': ({
-            'date_label': pending.new_date.strftime('%a, %d %b'), 'time': _time_label(pending.new_start_time),
-            'reason': pending.reason,
+        'date_label': pending.new_date.strftime('%a, %d %b'), 'time': _time_label(pending.new_start_time),
+        'old_date_label': pending.old_date.strftime('%a, %d %b'), 'old_time': _time_label(pending.old_start_time),
+        'by': 'vendor' if pending.requested_by_role == 'vendor' else 'customer',
+        'is_counter': pending.is_counter,
+        'reason': pending.reason,
         } if pending else None),
         'documents': [_serialize_document(d) for d in docs],
         'timeline': [{
@@ -215,6 +262,8 @@ def serialize_vendor_appointment(appointment):
         } for h in appointment.history.all()],
         'actions': {
             'can_accept': appointment.status == Appointment.STATUS_AWAITING_VENDOR,
+        'can_answer_reschedule': bool(pending and pending.requested_by_role != 'vendor'
+                                      and appointment.status == Appointment.STATUS_RESCHEDULE_PENDING),
             'can_mark_visit': appointment.status == Appointment.STATUS_CONFIRMED and appointment.scheduled_date <= today,
             'mark_visit_hint': ('' if appointment.scheduled_date <= today else 'Visit can be marked on the appointment day.'),
             'can_reschedule': can_reschedule,
@@ -235,6 +284,7 @@ def accept_appointment(user, appointment):
     appointment.vendor_accepted_at = appointment.confirmed_at = timezone.now()
     appointment.save()
     appt._log_status(appointment, previous, appointment.status, user, 'Accepted by the partner')
+    notification_services.booking_approved(appointment)
     return appointment
 
 
@@ -275,7 +325,8 @@ def propose_reschedule(user, appointment, day, start_t, reason=''):
     config = PlatformSetting.get_solo()
     if not config.allow_vendor_reschedule:
         raise ServiceError('Rescheduling by partners is switched off.')
-    if appointment.status not in (Appointment.STATUS_AWAITING_VENDOR, Appointment.STATUS_CONFIRMED):
+    answering = _is_customer_request_open(appointment)
+    if appointment.status not in (Appointment.STATUS_AWAITING_VENDOR, Appointment.STATUS_CONFIRMED) and not answering:
         raise ServiceError('This appointment can no longer be rescheduled.')
     if day == appointment.scheduled_date and start_t == appointment.start_time:
         raise ServiceError('Please choose a different date or time.')
@@ -285,14 +336,15 @@ def propose_reschedule(user, appointment, day, start_t, reason=''):
               - datetime.combine(appointment.scheduled_date, appointment.start_time))
     new_end = (datetime.combine(day, start_t) + (length if length.total_seconds() > 0 else timedelta(minutes=30))).time()
     appointment.reschedules.filter(status=RescheduleRequest.STATUS_PENDING).update(status=RescheduleRequest.STATUS_EXPIRED)
-    needs_confirmation = config.vendor_reschedule_needs_customer_confirmation
+    needs_confirmation = config.vendor_reschedule_needs_customer_confirmation or answering
 
-    RescheduleRequest.objects.create(
+    proposal = RescheduleRequest.objects.create(
         appointment=appointment, requested_by=user, requested_by_role=user.role,
         old_date=appointment.scheduled_date, old_start_time=appointment.start_time,
         new_date=day, new_start_time=start_t, new_end_time=new_end, reason=reason[:255],
         status=RescheduleRequest.STATUS_PENDING if needs_confirmation else RescheduleRequest.STATUS_AUTO,
         responded_at=None if needs_confirmation else timezone.now())
+    old_when = f'{proposal.old_date:%a, %d %b %Y} at {proposal.old_start_time:%I:%M %p}'
     previous = appointment.status
     if needs_confirmation:
         appointment.status = Appointment.STATUS_RESCHEDULE_PENDING
@@ -305,7 +357,25 @@ def propose_reschedule(user, appointment, day, start_t, reason=''):
         note = f'Partner rescheduled to {day:%d %b} {start_t:%I:%M %p}'
     appointment.save()
     appt._log_status(appointment, previous, appointment.status, user, note)
+    if needs_confirmation:
+        notification_services.reschedule_requested(appointment, proposal)
+    else:
+        notification_services.appointment_rescheduled(appointment, old_when)
     return appointment
+
+
+@transaction.atomic
+def respond_customer_reschedule(user, appointment, accept, reason=''):
+    """Partner approves or declines a new time the customer asked for."""
+    request_row = appt.pending_reschedule(appointment)
+    if (not request_row or appointment.status != Appointment.STATUS_RESCHEDULE_PENDING
+            or request_row.requested_by_role == 'vendor'):
+        raise ServiceError('There is no customer request waiting for your answer.')
+    if not accept and request_row.is_counter:
+        raise ServiceError('The customer cannot make the earlier time. Approve this time or suggest another one.')
+    if not accept and not reason.strip():
+        raise ServiceError('Please add a short reason so the customer knows why.')
+    return appt.resolve_pending_reschedule(user, appointment, request_row, accept, 'Partner', decline_reason=reason)
 
 
 def save_remarks(user, appointment, remarks):
@@ -399,16 +469,19 @@ def build_dashboard(vendor):
     schedule = base.filter(scheduled_date=today, status__in=Appointment.UPCOMING_STATUSES + (Appointment.STATUS_COMPLETED,)).order_by('start_time')[:8]
     attention = base.filter(
         Q(status=Appointment.STATUS_AWAITING_VENDOR)
+        | Q(pk__in=_customer_request_ids())
         | Q(status=Appointment.STATUS_CONFIRMED, scheduled_date__lt=today)
         | Q(visit_status=Appointment.VISIT_VISITED, report_status=Appointment.REPORT_PENDING)
     ).order_by('scheduled_date', 'start_time')[:6]
 
     def reason(a):
         if a.status == Appointment.STATUS_AWAITING_VENDOR:
-            return 'Accept this booking'
+            return 'Review and accept booking'
+        if a.status == Appointment.STATUS_RESCHEDULE_PENDING:
+            return 'Review the new time'
         if a.status == Appointment.STATUS_CONFIRMED:
             return 'Mark visit status'
-        return 'Submit the report'
+        return 'Upload the report'
 
     services = VendorService.objects.filter(vendor=vendor)
     return {
@@ -442,7 +515,7 @@ def _service_row(s):
         'fasting_required': s.fasting_required, 'home_collection_available': s.home_collection_available,
         'report_tat_hours': s.report_tat_hours, 'duration_minutes': s.duration_minutes,
         'mrp': _amt(s.mrp), 'vendor_price': _amt(s.vendor_price), 'gst_percent': _amt(s.gst_percent),
-        'price_includes_gst': s.price_includes_gst,
+        'gst_amount': _amt(s.vendor_gst_amount), 'payable': _amt(s.vendor_payable_amount),
         'status': s.status, 'status_label': s.get_status_display(), 'active': s.active,
         'is_live': s.is_live, 'rejection_reason': s.rejection_reason,
         'pending_changes': {k: v for k, v in pending.items() if k != 'customer_price'},
@@ -522,11 +595,6 @@ def _record_price(service, old_vendor, old_customer, user, reason):
             changed_by=user, reason=reason)
 
 
-def _customer_price_for(service, vendor_price):
-    probe = VendorService(vendor_price=vendor_price, markup_type=service.markup_type, markup_value=service.markup_value)
-    return probe.calculate_customer_price()
-
-
 @transaction.atomic
 def create_service(user, vendor, data):
     category, test_category = _validated_categories(vendor, data)
@@ -570,16 +638,14 @@ def update_service(user, vendor, service, data):
     old_vendor, old_customer = service.vendor_price, service.customer_price
     if hold_for_review:
         pending = {k: (str(v) if isinstance(v, Decimal) else v) for k, v in changed.items()}
-        if 'vendor_price' in changed:
-            pending['customer_price'] = str(_customer_price_for(service, incoming['vendor_price']))
+        if 'mrp' in changed:
+            pending['customer_price'] = str(incoming['mrp'])
         service.pending_changes = pending
         service.pending_changes_at = timezone.now()
         note = 'changes sent for approval'
     else:
         for field, value in changed.items():
             setattr(service, field, value)
-        if 'vendor_price' in changed:
-            service.customer_price = _customer_price_for(service, incoming['vendor_price'])
         if service.status != VendorService.STATUS_APPROVED:
             service.status = VendorService.STATUS_APPROVED if config.auto_approve_vendor_data else VendorService.STATUS_PENDING
             service.rejection_reason = ''

@@ -12,7 +12,9 @@ from utils.exceptions import ServiceError
 from utils.responses import success_response
 
 from . import common
-from .services import appointments, approvals, booking, dashboard, finance, partners, people, platform, vendors
+from .services import (
+    appointments, approvals, booking, dashboard, events, finance, imports, partners, people, platform, vendors,
+)
 
 XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 
@@ -333,6 +335,120 @@ class ConsolePartnerViewSet(ConsoleBaseViewSet):
     @staff_action(StaffProfile.PERM_VENDORS, ('post',), 'add-vendor')
     def add_vendor(self, request):
         return success_response(partners.add_vendor(request.user, request.data.get('partner_name', ''), request.data))
+
+
+class ConsoleImportViewSet(ConsoleBaseViewSet):
+    PERMS = {'vendors': StaffProfile.PERM_VENDORS, 'customers': StaffProfile.PERM_CUSTOMERS}
+
+    def _kind(self, request):
+        kind = request.query_params.get('kind') or request.data.get('kind')
+        if kind not in self.PERMS:
+            raise ServiceError("Choose what to import: vendors or customers.")
+        common.require_permission(request.user, self.PERMS[kind])
+        return kind
+
+    @staff_action(None)
+    def template(self, request):
+        kind = self._kind(request)
+        filled = _truthy(request.query_params.get('filled', 'false'))
+        response = HttpResponse(imports.build_template(kind, filled), content_type=XLSX)
+        suffix = 'sample' if filled else 'template'
+        response['Content-Disposition'] = f'attachment; filename="ewellness-{kind}-{suffix}.xlsx"'
+        return response
+
+    @staff_action(None, ('post',))
+    def check(self, request):
+        kind = self._kind(request)
+        return success_response(imports.run(request.user, kind, request.FILES.get('file'), dry_run=True))
+
+    @staff_action(None, ('post',), 'run')
+    def run_import(self, request):
+        kind = self._kind(request)
+        return success_response(imports.run(request.user, kind, request.FILES.get('file'), dry_run=False))
+
+
+class ConsoleEventViewSet(ConsoleBaseViewSet):
+    """Events: CRUD, registrations (including on behalf of a customer) and event accounts."""
+
+    PERM = StaffProfile.PERM_EVENTS
+
+    @staff_action(StaffProfile.PERM_EVENTS)
+    def ep_options(self, request):
+        return success_response(events.options())
+
+    @staff_action(StaffProfile.PERM_EVENTS, url_path='list')
+    def list_events(self, request):
+        return success_response(events.listing(request.query_params))
+
+    @staff_action(StaffProfile.PERM_EVENTS)
+    def ep_detail(self, request):
+        return success_response(events.detail(_id(request, 'event_id')))
+
+    @staff_action(StaffProfile.PERM_EVENTS, ('post',), 'save')
+    def save_event(self, request):
+        raw = request.data.get('id')
+        return success_response(events.save(request.user, request.data, int(raw) if raw else None), message='Event saved.')
+
+    @staff_action(StaffProfile.PERM_EVENTS, ('post',))
+    def status(self, request):
+        return success_response(events.set_status(request.user, _id(request, 'event_id'), request.data.get('status')))
+
+    @staff_action(StaffProfile.PERM_EVENTS, ('post',), 'delete')
+    def delete_event(self, request):
+        return success_response(events.delete(request.user, _id(request, 'event_id')), message='Event deleted.')
+
+    @staff_action(StaffProfile.PERM_EVENTS)
+    def registrations(self, request):
+        return success_response(events.registrations(_id(request, 'event_id'), request.query_params))
+
+    @staff_action(StaffProfile.PERM_EVENTS, ('post',))
+    def register(self, request):
+        data = request.data
+        return success_response(events.register_customer(
+            request.user, _id(request, 'event_id'), _id(request, 'customer_id'), data.get('participants'),
+            _origin(request), data.get('notes')), message='Registration created.')
+
+    @staff_action(StaffProfile.PERM_EVENTS, ('post',), 'send-link')
+    def send_link(self, request):
+        return success_response(events.send_link(request.user, _id(request, 'registration_id'), _origin(request)))
+
+    @staff_action(StaffProfile.PERM_EVENTS, url_path='payment-status')
+    def payment_status(self, request):
+        return success_response(events.registration_status(_id(request, 'registration_id')))
+
+    @staff_action(StaffProfile.PERM_EVENTS, ('post',), 'cancel-registration')
+    def cancel_registration(self, request):
+        return success_response(events.cancel_registration(
+            request.user, _id(request, 'registration_id'), request.data.get('reason'),
+            _truthy(request.data.get('refunded', False))))
+
+    @staff_action(StaffProfile.PERM_EVENTS, ('post',))
+    def attendance(self, request):
+        return success_response(events.mark_attendance(
+            request.user, _id(request, 'registration_id'), _truthy(request.data.get('attended', True))))
+
+    @staff_action(StaffProfile.PERM_FINANCE)
+    def accounts(self, request):
+        return success_response(events.accounts(request.query_params))
+
+    @staff_action(StaffProfile.PERM_FINANCE, url_path='accounts-csv')
+    def accounts_csv(self, request):
+        response = HttpResponse(events.accounts_csv(request.query_params), content_type='text/csv')
+        response['Content-Disposition'] = 'attachment; filename="ewellness-event-accounts.csv"'
+        return response
+
+    @staff_action(StaffProfile.PERM_FINANCE, ('post',), 'create-expense')
+    def create_expense(self, request):
+        return success_response(events.create_expense(request.user, _id(request, 'event_id'), request.data),
+                                message='Payable created.')
+
+    @staff_action(StaffProfile.PERM_FINANCE, ('post',), 'expense-paid')
+    def expense_paid(self, request):
+        return success_response(events.mark_expense_paid(request.user, _id(request, 'expense_id')))
+
+    @staff_action(StaffProfile.PERM_FINANCE)
+    def invoice(self, request):
+        return HttpResponse(events.invoice_html(_id(request, 'expense_id')), content_type='text/html')
 
 
 class ConsoleSettingsViewSet(ConsoleBaseViewSet):

@@ -4,12 +4,13 @@
   const esc = EW.esc;
   const V = EW.v;
   const TABS = [
-    ['new', 'New'], ['today', 'Today'], ['upcoming', 'Upcoming'], ['to_mark', 'Mark visit'],
+    ['new', 'Approvals'], ['today', 'Today'], ['upcoming', 'Upcoming'], ['to_mark', 'Mark visit'],
     ['reports', 'Reports'], ['completed', 'Completed'], ['cancelled', 'Cancelled'], ['all', 'All'],
   ];
   const state = { tab: EW.param('tab') || 'upcoming', page: 1 };
   const els = {
-    tabs: document.getElementById('a-tabs'), list: document.getElementById('a-list'), pager: document.getElementById('a-pager'),
+    tabs: document.getElementById('a-tabs'), track: document.getElementById('a-tabs-track'),
+    thumb: document.getElementById('a-tabs-thumb'), hint: document.getElementById('a-tabs-hint'), list: document.getElementById('a-list'), pager: document.getElementById('a-pager'),
     q: document.getElementById('f-q'), category: document.getElementById('f-category'),
     from: document.getElementById('f-from'), to: document.getElementById('f-to'),
   };
@@ -22,19 +23,32 @@
       return '<button type="button" class="filter-chip' + (active ? ' is-active' : '') + '" data-tab="' + t[0] + '" role="tab" aria-selected="' + active + '">' +
         t[1] + (counts ? '<span class="v-count">' + (counts[t[0]] || 0) + '</span>' : '') + '</button>';
     }).join('');
+    const current = els.tabs.querySelector('.is-active');
+    if (current && !drawTabs.centered) {
+      drawTabs.centered = true;
+      els.tabs.scrollLeft = Math.max(0, current.offsetLeft - (els.tabs.clientWidth - current.offsetWidth) / 2);
+    }
+    syncScrollIndicator();
+  }
+
+  function syncScrollIndicator() {
+    const tabs = els.tabs, track = els.track, thumb = els.thumb, hint = els.hint;
+    const overflow = tabs.scrollWidth - tabs.clientWidth;
+    const scrollable = overflow > 4;
+    track.hidden = !scrollable;
+    hint.hidden = !scrollable || tabs.scrollLeft >= overflow - 4;
+    if (!scrollable) return;
+    const share = tabs.clientWidth / tabs.scrollWidth;
+    thumb.style.width = (share * 100) + '%';
+    thumb.style.left = ((tabs.scrollLeft / tabs.scrollWidth) * 100) + '%';
   }
 
   function row(a) {
-    const hint = a.status === 'awaiting_vendor' ? 'Accept this booking'
+    const hint = a.change && a.change.by === 'customer' ? 'Approve or decline'
+      : a.status === 'awaiting_vendor' ? 'Approve this booking'
       : (a.status === 'confirmed' && a.visit_status === 'pending' && a.date <= new Date().toISOString().slice(0, 10)) ? 'Mark visit'
       : (a.visit_status === 'visited' && a.report_status === 'pending') ? 'Submit report' : '';
-    return '<a class="v-card" href="' + detail(a.id) + '">' +
-      '<div class="v-card__date"><b>' + esc(a.day) + '</b><small>' + esc(a.month) + '</small></div>' +
-      '<div class="v-card__body"><strong>' + esc(a.services.slice(0, 2).join(', ') + (a.services.length > 2 ? ' +' + (a.services.length - 2) : '') || a.category) + '</strong>' +
-      '<span class="meta">' + esc(a.weekday) + ', ' + esc(a.time) + ' &middot; ' + esc(a.patient_name) + '</span>' +
-      '<span class="meta">' + esc(a.reference) + ' &middot; ' + esc(a.category) + '</span>' +
-      (hint ? '<span class="v-card__cta">' + hint + '</span>' : '') + '</div>' +
-      '<div class="v-card__side">' + V.badge(a.status_label, a.status) + '<span>' + EW.rupee(a.payable) + '</span></div></a>';
+    return V.card(a, detail(a.id), hint);
   }
 
   async function load() {
@@ -66,6 +80,8 @@
     history.replaceState(null, '', '?tab=' + state.tab);
     drawTabs(); load();
   });
+  els.tabs.addEventListener('scroll', syncScrollIndicator, { passive: true });
+  window.addEventListener('resize', syncScrollIndicator);
   const reset = function () { state.page = 1; load(); };
   els.q.addEventListener('input', V.debounce(reset, 350));
   [els.category, els.from, els.to].forEach(function (el) { el.addEventListener('change', reset); });

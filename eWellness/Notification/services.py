@@ -96,6 +96,18 @@ def booking_confirmed(appointment):
     _send_all(compose.compose_booking_confirmed(appointment))
 
 
+def booking_approved(appointment):
+    _send_all(compose.compose_booking_approved(appointment))
+
+
+def reschedule_requested(appointment, proposal):
+    _send_all(compose.compose_reschedule_requested(appointment, proposal))
+
+
+def reschedule_answered(appointment, proposal, accepted, reason=''):
+    _send_all(compose.compose_reschedule_answered(appointment, proposal, accepted, reason))
+
+
 def visit_marked(appointment, visited):
     _send_all(compose.compose_visit_marked(appointment, visited))
 
@@ -111,6 +123,10 @@ def payment_link_email(appointment, url, expires_at):
 
 def appointment_rescheduled(appointment, old_when):
     _send_all(compose.compose_rescheduled(appointment, old_when))
+
+
+def event_registered(registration):
+    _send_all(compose.compose_event_registered(registration))
 
 
 def appointment_cancelled(appointment, refund_pending):

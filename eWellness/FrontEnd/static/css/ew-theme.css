@@ -15,6 +15,11 @@
   --ew-radius-lg: 28px;
   --ew-shadow: 0 10px 30px rgba(7, 15, 96, 0.10);
 
+  /* UNIVERSAL TEXT SIZE. Every size in the app is in rem, so changing these two numbers rescales all text.
+     Phones use the first value, screens 768px and wider use the second. */
+  --ew-base-font-size: 14px;
+  --ew-base-font-size-wide: 16px;
+
   --bs-primary: #070f60;
   --bs-primary-rgb: 7, 15, 96;
   --bs-body-font-family: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -25,7 +30,8 @@
   --bs-border-color: var(--ew-line);
 }
 
-html { -webkit-text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; font-size: var(--ew-base-font-size); }
+@media (min-width: 768px) { html { font-size: var(--ew-base-font-size-wide); } }
 body {
   font-family: var(--bs-body-font-family);
   background: var(--ew-bg);

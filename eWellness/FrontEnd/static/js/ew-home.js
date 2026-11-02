@@ -6,10 +6,12 @@
     overview: root.dataset.overviewUrl,
     location: root.dataset.locationUrl,
     areas: root.dataset.areasUrl,
-    search: root.dataset.searchUrl
+    search: root.dataset.searchUrl,
+    respond: root.dataset.respondUrl
   };
   var el = {
     label: document.getElementById('location-label'),
+    approvals: document.getElementById('approvals'),
     upcoming: document.getElementById('upcoming'),
     categories: document.getElementById('categories'),
     vendors: document.getElementById('vendors'),
@@ -52,6 +54,46 @@
   function renderLocation(data) {
     el.label.textContent = data.location ? data.location.label : 'Set your location';
   }
+
+  function renderApprovals(list) {
+    if (!list || !list.length) { el.approvals.innerHTML = ''; return; }
+    el.approvals.innerHTML =
+      '<div class="home-section__head"><h2>Needs your approval</h2><span class="approval-count">' + list.length + '</span></div>' +
+      list.map(function (a) {
+        return '<article class="approval-card">' +
+          '<a class="approval-card__head" href="/customer/appointment/' + a.id + '/">' +
+            '<strong>' + esc(a.service_category) + ' at ' + esc(a.vendor_name) + '</strong>' +
+            '<span class="meta">' + esc(a.patient_name) + ' &middot; ' + esc(a.reference) + '</span>' +
+          '</a>' +
+          '<p class="approval-card__note">The partner is not available at your original time and proposed a new one.</p>' +
+          '<dl class="approval-card__times">' +
+            '<div><dt>Current</dt><dd class="is-old">' + esc(a.old_label) + '</dd></div>' +
+            '<div><dt>Proposed</dt><dd class="is-new">' + esc(a.new_label) + '</dd></div>' +
+          '</dl>' +
+          (a.reason ? '<p class="approval-card__reason">&ldquo;' + esc(a.reason) + '&rdquo;</p>' : '') +
+          '<div class="approval-card__actions">' +
+            '<button type="button" class="btn btn-ew" data-respond="1" data-id="' + a.id + '">Accept new time</button>' +
+            '<a class="btn btn-ew-outline" href="/customer/appointment/' + a.id + '/?suggest=1">Suggest another time</a>' +
+          '</div>' +
+        '</article>';
+      }).join('');
+  }
+
+  el.approvals.addEventListener('click', async function (event) {
+    var btn = event.target.closest('button[data-respond]');
+    if (!btn) return;
+    var buttons = el.approvals.querySelectorAll('button[data-respond]');
+    buttons.forEach(function (b) { b.disabled = true; });
+    var result = await EW.api(urls.respond, { method: 'POST', data: { appointment_id: Number(btn.dataset.id), accept: btn.dataset.respond === '1' } });
+    if (!result.success) {
+      buttons.forEach(function (b) { b.disabled = false; });
+      toast(result.error || 'Could not save your answer. Please try again.');
+      return;
+    }
+    toast('New time accepted. Your appointment is confirmed.');
+    var fresh = await EW.api(urls.overview);
+    if (fresh.success) { state.data = fresh.data; renderApprovals(fresh.data.needs_approval); renderUpcoming(fresh.data.upcoming_appointment); }
+  });
 
   function renderUpcoming(appt) {
     if (!appt) { el.upcoming.innerHTML = ''; return; }
@@ -136,6 +178,7 @@
         '<div class="service-card__foot">' +
           '<div class="service-card__price">' +
             '<span class="service-card__amount">' + rupee(s.price) + '</span>' +
+            (Number(s.gst_percent) > 0 ? '<span class="price-gst">+ ' + Number(s.gst_percent) + '% GST</span>' : '') +
             (hasDiscount ? '<span class="service-card__mrp">' + rupee(s.mrp) + '</span>' : '') +
             (s.discount_percent ? '<span class="service-card__off">' + s.discount_percent + '% off</span>' : '') +
           '</div>' +
@@ -172,6 +215,7 @@
   function render(data) {
     state.data = data;
     renderLocation(data);
+    renderApprovals(data.needs_approval);
     renderUpcoming(data.upcoming_appointment);
     renderCategories(data.categories);
     renderVendors(data);

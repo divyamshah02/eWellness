@@ -62,6 +62,28 @@
 .date-block b { display: block; font-size: 1.4rem; font-weight: 800; }
 .date-block small { font-weight: 800; letter-spacing: .08em; font-size: .75rem; }
 .upcoming-card__body { flex: 1; min-width: 0; }
+#approvals:empty { display: none; }
+#approvals { margin-bottom: 1rem; }
+.approval-count {
+  min-width: 1.5rem; padding: .125rem .5rem; border-radius: 999px; text-align: center;
+  background: var(--ew-red); color: #fff; font-size: .8125rem; font-weight: 800;
+}
+.approval-card {
+  background: var(--ew-surface, #fff); border-radius: 1rem; padding: 1rem; margin-bottom: .75rem;
+  border: 1px solid var(--ew-red); box-shadow: 0 6px 18px rgba(15, 20, 80, .08);
+}
+.approval-card__head { display: block; color: inherit; text-decoration: none; }
+.approval-card__head strong { display: block; font-size: 1rem; font-weight: 800; line-height: 1.3; }
+.approval-card__head .meta { color: var(--ew-muted); font-size: .875rem; font-weight: 600; }
+.approval-card__note { margin: .625rem 0; font-size: .875rem; color: var(--ew-muted); }
+.approval-card__times { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin: 0 0 .75rem; }
+.approval-card__times > div { background: var(--ew-bg, #f4f5fb); border-radius: .75rem; padding: .625rem .75rem; }
+.approval-card__times dt { font-size: .75rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--ew-muted); }
+.approval-card__times dd { margin: .125rem 0 0; font-size: .9375rem; font-weight: 800; }
+.approval-card__times dd.is-old { text-decoration: line-through; color: var(--ew-muted); font-weight: 600; }
+.approval-card__reason { margin: 0 0 .75rem; font-size: .875rem; font-style: italic; color: var(--ew-muted); }
+.approval-card__actions { display: flex; gap: .5rem; }
+.approval-card__actions .btn { flex: 1; }
 .upcoming-card__label { color: var(--ew-red); font-weight: 800; font-size: .8125rem; letter-spacing: .06em; text-transform: uppercase; }
 .upcoming-card__body strong { display: block; font-size: 1.0625rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .upcoming-card__body span.meta { color: var(--ew-muted); font-weight: 600; font-size: .9375rem; }

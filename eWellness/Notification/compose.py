@@ -164,19 +164,26 @@ def compose_booking_confirmed(appointment):
         payment_rows += [('Tests', _money(appointment.base_amount)), ('GST', _money(appointment.gst_amount))]
     payment_rows.append(('Total paid', _money(appointment.amount_paid)))
 
+    awaiting = _text(appointment, 'status') == 'awaiting_vendor'
     customer_content = {
-        'preheader': f'Payment of {_money(appointment.amount_paid)} received. {appointment.vendor.name}, {day} at {time}.',
-        'badge': ('Payment received', 'success'),
-        'heading': 'Your booking is placed',
-        'intro': [f'Hi {_first_name(customer)}, thank you for booking with {brand()["name"]}. We have received your payment '
-                  f'and shared your booking with {appointment.vendor.name}.'],
+        'preheader': f'Payment of {_money(appointment.amount_paid)} received. {appointment.vendor.name} will confirm your slot for {day} at {time}.'
+                     if awaiting else f'Payment of {_money(appointment.amount_paid)} received. {appointment.vendor.name}, {day} at {time}.',
+        'badge': ('Awaiting partner approval', 'warning') if awaiting else ('Payment received', 'success'),
+        'heading': 'Payment received, awaiting approval' if awaiting else 'Your booking is confirmed',
+        'intro': ([f'Hi {_first_name(customer)}, thank you for choosing {brand()["name"]}. We have received your payment '
+                   f'and sent your appointment request to {appointment.vendor.name}. Your appointment is not booked yet: '
+                   'it is booked once they approve the slot, and we will email you the moment they do.']
+                  if awaiting else
+                  [f'Hi {_first_name(customer)}, thank you for booking with {brand()["name"]}. We have received your payment '
+                   f'and your slot at {appointment.vendor.name} is confirmed.']),
         'highlight': ('Amount paid', _money(appointment.amount_paid), f'Booking reference {ref}'),
         'actions': _view_actions(appointment),
         'sections': [('Appointment', _appointment_rows(appointment)),
                      ('Where to go', _where_rows(appointment)),
                      ('Tests booked', _test_rows(appointment)),
                      ('Payment summary', payment_rows)],
-        'steps': ['The partner reviews your booking and confirms the slot. Check the latest status any time under My bookings.',
+        'steps': (['The partner reviews your booking and approves the slot. Check the latest status any time under My bookings.']
+                  if awaiting else []) + [
                   f'On the day, reach the partner about {early} minutes early and show your booking reference.',
                   'After your visit the partner uploads your report. We will email you as soon as it is ready.'],
         'tips': list(getattr(settings, 'EMAIL_BOOKING_TIPS', [])),
@@ -184,20 +191,48 @@ def compose_booking_confirmed(appointment):
     vendor_content = {
         'preheader': f'New booking {ref} for {day} at {time}. Please review and accept.',
         'badge': ('Action needed', 'warning'),
-        'heading': 'You have a new booking',
-        'intro': [f'Hi {_vendor_greeting(appointment)}, a new paid booking has been placed at {_place_name(appointment)}. '
-                  'Please review it and accept the slot from your partner dashboard.'],
-        'actions': [('Review booking', _url(f'/vendor/appointment/{appointment.pk}/'), 'primary')],
+        'heading': 'New appointment to approve',
+        'intro': [f'Hi {_vendor_greeting(appointment)}, a patient has paid for an appointment at {_place_name(appointment)}. '
+                  'It is not booked until you approve it. Open Approvals in your partner dashboard to review it.'],
+        'actions': [('Review and approve', _url(f'/vendor/appointment/{appointment.pk}/'), 'primary')],
         'sections': [('Appointment', [('Booking reference', ref), ('Date', day), ('Time', time)]),
                      ('Patient', [('Name', _patient(appointment)), ('Mobile', _text(appointment, 'patient_mobile') or _text(customer, 'contact_number')),
                                   ('Notes from patient', _text(appointment, 'customer_notes'))]),
                      ('Tests to perform', [(i.service_name, f'x {getattr(i, "quantity", 1)}') for i in appointment.items.all()])],
-        'steps': ['Accept the booking so the patient sees it as confirmed.',
+        'steps': ['Approve the appointment so it is booked for the patient, or suggest another time if you cannot take this slot.',
                   'Mark the visit as completed or not visited after the patient arrives.',
                   'Upload the report once it is ready.'],
     }
-    return [_customer_message(appointment, f'Booking {ref} placed: payment received', customer_content, 'booking_customer'),
+    subject = (f'Booking {ref} received: awaiting {appointment.vendor.name} approval' if awaiting
+               else f'Booking {ref} confirmed: payment received')
+    return [_customer_message(appointment, subject, customer_content, 'booking_customer'),
             _vendor_message(appointment, f'New booking {ref} for {day}', vendor_content, 'booking_vendor')]
+
+
+def compose_booking_approved(appointment):
+    ref, customer = appointment.reference_number, appointment.customer
+    day, time = _day_and_time(appointment)
+    early = getattr(settings, 'EMAIL_ARRIVE_EARLY_MINUTES', 10)
+    fasting = any(getattr(getattr(i, 'service', None), 'fasting_required', False) for i in appointment.items.all())
+    steps = [f'Reach {appointment.vendor.name} about {early} minutes early and show your booking reference {ref}.']
+    if fasting:
+        steps.insert(0, 'One or more of your tests need fasting. Follow the preparation notes on your booking page.')
+    steps.append('After your visit the partner uploads your report. We will email you as soon as it is ready.')
+    content = {
+        'preheader': f'{appointment.vendor.name} approved your slot on {day} at {time}.',
+        'badge': ('Approved', 'success'),
+        'heading': 'Your appointment is approved',
+        'intro': [f'Hi {_first_name(customer)}, good news. {_place_name(appointment)} has approved your appointment. '
+                  'It is now booked and your slot is confirmed.'],
+        'highlight': ('Your slot', f'{day}, {time}', f'Booking reference {ref}'),
+        'actions': _view_actions(appointment),
+        'sections': [('Appointment', _appointment_rows(appointment)),
+                     ('Where to go', _where_rows(appointment)),
+                     ('Tests booked', _test_rows(appointment))],
+        'steps': steps,
+        'tips': list(getattr(settings, 'EMAIL_BOOKING_TIPS', [])),
+    }
+    return [_customer_message(appointment, f'Appointment {ref} approved for {day}', content, 'booking_approved_customer')]
 
 
 def compose_visit_marked(appointment, visited):
@@ -320,6 +355,134 @@ def compose_rescheduled(appointment, old_when):
     }
     return [_customer_message(appointment, f'Appointment {ref} rescheduled', customer_content, 'reschedule_customer'),
             _vendor_message(appointment, f'Booking {ref} rescheduled', vendor_content, 'reschedule_vendor')]
+
+
+def _when(day, start):
+    return f'{day:%a, %d %b %Y} at {start:%I:%M %p}'
+
+
+def _proposal_rows(proposal):
+    rows = [('Current time', _when(proposal.old_date, proposal.old_start_time)),
+            ('Requested time', _when(proposal.new_date, proposal.new_start_time))]
+    reason = _text(proposal, 'reason')
+    return rows + ([('Reason', reason)] if reason else [])
+
+
+def compose_reschedule_requested(appointment, proposal):
+    ref, customer = appointment.reference_number, appointment.customer
+    rows = _proposal_rows(proposal)
+    detail = ('Booking details', [('Booking reference', ref), ('Patient', _patient(appointment)), ('Tests', _test_names(appointment))])
+    if _text(proposal, 'requested_by_role') == 'vendor':
+        content = {
+            'preheader': f'{appointment.vendor.name} is not available at your time and proposed {_when(proposal.new_date, proposal.new_start_time)}.',
+            'badge': ('Your approval needed', 'warning'),
+            'heading': 'New time proposed for your appointment',
+            'intro': [f'Hi {_first_name(customer)}, {appointment.vendor.name} is not available at your original time, so they proposed a new one. '
+                      'Accept it to confirm right away, or suggest another time that suits you.'],
+            'actions': [('Review new time', _url(f'/customer/appointment/{appointment.pk}/'), 'primary')],
+            'sections': [('Proposed change', rows), detail, ('Where to go', _where_rows(appointment))],
+            'note': ('info', 'If the new time does not suit you, choose Suggest another time. The partner will approve it and we will email you.'),
+        }
+        return [_customer_message(appointment, f'Action needed: new time proposed for {ref}', content, 'reschedule_proposed_customer')]
+    customer_content = {
+        'preheader': f'Your request is with {appointment.vendor.name}. Your current slot stays booked until they approve.',
+        'badge': ('Request sent', 'info'),
+        'heading': 'Reschedule request sent',
+        'intro': [f'Hi {_first_name(customer)}, we have sent your new time to {appointment.vendor.name}. '
+                  'Your current slot stays booked until they approve it, and we will email you their answer.'],
+        'actions': _view_actions(appointment, with_directions=False),
+        'sections': [('Your request', rows), detail],
+    }
+    vendor_content = {
+        'preheader': f'Booking {ref}: patient asked for {_when(proposal.new_date, proposal.new_start_time)}.',
+        'badge': ('Action needed', 'warning'),
+        'heading': 'Another time suggested by the patient' if proposal.is_counter else 'Reschedule request to approve',
+        'intro': [f'Hi {_vendor_greeting(appointment)}, the patient on booking {ref} cannot make the time you proposed and suggested another. '
+                  'Approve it to confirm, or suggest a different time.'
+                  if proposal.is_counter else
+                  f'Hi {_vendor_greeting(appointment)}, the patient on booking {ref} has asked for a new time. '
+                  'The current slot stays booked until you approve or decline. The old time is shown below for reference.'],
+        'actions': [('Review request', _url(f'/vendor/appointment/{appointment.pk}/'), 'primary')],
+        'sections': [('Requested change', rows), ('Patient', [('Name', _patient(appointment))])],
+        'show_help': False,
+    }
+    return [_customer_message(appointment, f'Reschedule request sent for {ref}', customer_content, 'reschedule_requested_customer'),
+            _vendor_message(appointment, f'Approve reschedule request for {ref}', vendor_content, 'reschedule_requested_vendor')]
+
+
+def compose_reschedule_answered(appointment, proposal, accepted, reason=''):
+    ref, customer = appointment.reference_number, appointment.customer
+    day, time = _day_and_time(appointment)
+    reason = (reason or '').strip()
+    by_vendor = _text(proposal, 'requested_by_role') == 'vendor'
+    if by_vendor:
+        outcome = 'accepted' if accepted else 'kept the original time'
+        content = {
+            'preheader': f'Booking {ref}: the patient {outcome}.',
+            'badge': ('Time updated', 'success') if accepted else ('Original time kept', 'info'),
+            'heading': 'Patient accepted the new time' if accepted else 'Patient kept the original time',
+            'intro': [f'The patient on booking {ref} {outcome}.'],
+            'actions': [('Open booking', _url(f'/vendor/appointment/{appointment.pk}/'), 'primary')],
+            'sections': [('Appointment', [('Date', day), ('Time', time), ('Patient', _patient(appointment))])],
+            'show_help': False,
+        }
+        return [_vendor_message(appointment, f'Reschedule {"accepted" if accepted else "declined"} for {ref}', content, 'reschedule_answered_vendor')]
+    if accepted:
+        content = {
+            'preheader': f'{appointment.vendor.name} approved your new time: {day} at {time}.',
+            'badge': ('Approved', 'success'),
+            'heading': 'Your new time is confirmed',
+            'intro': [f'Hi {_first_name(customer)}, {appointment.vendor.name} approved your request. Your appointment has moved.'],
+            'highlight': ('Your new slot', f'{day}, {time}', f'Booking reference {ref}'),
+            'actions': _view_actions(appointment),
+            'sections': [('Schedule', [('Previous time', _when(proposal.old_date, proposal.old_start_time)), ('New time', f'{day} at {time}')]),
+                         ('Where to go', _where_rows(appointment))],
+        }
+        return [_customer_message(appointment, f'New time approved for {ref}', content, 'reschedule_approved_customer')]
+    content = {
+        'preheader': f'{appointment.vendor.name} could not move your appointment. Your original slot is unchanged.',
+        'badge': ('Not approved', 'warning'),
+        'heading': 'Your original time still stands',
+        'intro': [f'Hi {_first_name(customer)}, {appointment.vendor.name} could not move your appointment. '
+                  'Your original slot is unchanged.'] + ([f'Reason from the partner: {reason}'] if reason else []),
+        'actions': _view_actions(appointment),
+        'sections': [('Your appointment', _appointment_rows(appointment)), ('Where to go', _where_rows(appointment))],
+        'note': ('info', 'You can request another time from your booking page, or contact the partner directly.'),
+    }
+    return [_customer_message(appointment, f'Reschedule not approved for {ref}', content, 'reschedule_declined_customer')]
+
+
+def compose_event_registered(registration):
+    event, customer = registration.event, registration.customer
+    start = timezone.localtime(event.start_datetime)
+    day, time = f'{start:%a, %d %b %Y}', f'{start:%I:%M %p}'
+    paid = _positive(registration.amount)
+    where = []
+    if event.mode in ('offline', 'hybrid'):
+        where += [('Venue', _text(event, 'venue_name')), ('Address', _text(event, 'venue_address')), ('City', _text(event, 'city'))]
+    if event.mode in ('online', 'hybrid'):
+        where.append(('Joining link', _text(event, 'meeting_link') or 'We will email the link before the event'))
+    actions = [('View my events', _url('/customer/events/'), 'primary')]
+    if event.mode in ('online', 'hybrid') and _text(event, 'meeting_link'):
+        actions.append(('Join online', event.meeting_link, 'secondary'))
+    if event.mode in ('offline', 'hybrid') and (event.latitude and event.longitude):
+        actions.append(('Get directions', f'https://www.google.com/maps/search/?api=1&query={event.latitude},{event.longitude}', 'secondary'))
+    rows = [('Registration reference', registration.registration_ref), ('Event', event.title),
+            ('Type', event.get_event_type_display()), ('Date', day), ('Time', time),
+            ('Participants', str(registration.participants)), ('Host', _text(event, 'speaker_name'))]
+    content = {
+        'preheader': f'You are registered for {event.title} on {day} at {time}.',
+        'badge': ('Registered', 'success'),
+        'heading': 'Your event registration is confirmed',
+        'intro': [f'Hi {_first_name(customer)}, you are registered for {event.title}.'
+                  + (f' We have received your payment of {_money(registration.amount)}.' if paid else ' This event is free for you.')],
+        'highlight': ('Starts', f'{day}, {time}', f'Registration reference {registration.registration_ref}'),
+        'actions': actions,
+        'sections': [('Event', rows), ('Where', where)] + ([('Payment', [('Total paid', _money(registration.amount))])] if paid else []),
+        'steps': ['Join a few minutes early so you do not miss the start.',
+                  'Keep this email handy. Your registration reference is your proof of entry.'],
+    }
+    return [_message('customer', customer, _text(customer, 'email'), f'Registered: {event.title} on {day}', content, 'event_registered_customer')]
 
 
 def compose_cancelled(appointment, refund_pending):

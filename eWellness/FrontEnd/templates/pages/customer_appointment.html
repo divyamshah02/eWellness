@@ -10,6 +10,8 @@
      data-url="{% url 'booking-api-appointment' %}"
      data-schedule-url="{% url 'booking-api-schedule' %}"
      data-reschedule-url="{% url 'booking-api-reschedule' %}"
+  data-respond-url="{% url 'booking-api-respond-reschedule' %}"
+     data-document-url="{% url 'booking-api-document' %}"
      data-home-url="{% url 'customer-home' %}"
      data-paid="{{ request.GET.paid }}">
   <header class="page-head">
@@ -37,4 +39,4 @@
 </div>
 {% endblock %}
 
-{% block extra_js %}<script src="{% static 'js/ew-ui.js' %}"></script><script src="{% static 'js/ew-appointment.js' %}"></script>{% endblock %}
+{% block extra_js %}<script src="{% static 'js/ew-ui.js' %}"></script><script src="{% static 'js/ew-doc-viewer.js' %}"></script><script src="{% static 'js/ew-appointment.js' %}"></script>{% endblock %}

@@ -6,12 +6,7 @@
   const detail = function (id) { return root.dataset.detailUrl.replace(/0\/?$/, id + '/'); };
 
   function card(a, cta) {
-    return '<a class="v-card" href="' + detail(a.id) + '">' +
-      '<div class="v-card__date"><b>' + esc(a.day) + '</b><small>' + esc(a.month) + '</small></div>' +
-      '<div class="v-card__body"><strong>' + esc(a.services.slice(0, 2).join(', ') || a.category) + '</strong>' +
-      '<span class="meta">' + esc(a.time) + ' &middot; ' + esc(a.patient_name) + '</span>' +
-      (cta ? '<span class="v-card__cta">' + esc(cta) + '</span>' : '') + '</div>' +
-      '<div class="v-card__side">' + V.badge(a.status_label, a.status) + '<span>' + EW.rupee(a.payable) + '</span></div></a>';
+    return V.card(a, detail(a.id), cta);
   }
 
   function kpi(label, value, icon, href, alert) {
@@ -28,7 +23,7 @@
     }
     const A = root.dataset.appointmentsUrl, T = root.dataset.testsUrl, F = root.dataset.financeUrl;
     document.getElementById('dash-kpis').innerHTML =
-      kpi('New requests', s.new, 'bi-inbox', A + '?tab=new', true) +
+      kpi('Needs approval', s.new, 'bi-inbox', A + '?tab=new', true) +
       kpi('Today', s.today, 'bi-calendar-day', A + '?tab=today') +
       kpi('Visit to mark', s.to_mark, 'bi-person-check', A + '?tab=to_mark', true) +
       kpi('Reports pending', s.reports_pending, 'bi-file-earmark-medical', A + '?tab=reports', true) +

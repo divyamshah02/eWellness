@@ -9,7 +9,8 @@
      data-overview-url="{% url 'customer-home-api-overview' %}"
      data-location-url="{% url 'customer-home-api-set-location' %}"
      data-areas-url="{% url 'customer-home-api-areas' %}"
-     data-search-url="{% url 'customer-home-api-search' %}">
+     data-search-url="{% url 'customer-home-api-search' %}"
+     data-respond-url="{% url 'booking-api-respond-reschedule' %}">
 
   <section class="home-hero" aria-label="Welcome">
     <img class="home-hero__mark" src="{% static 'img/logo.png' %}" alt="" aria-hidden="true">
@@ -31,7 +32,8 @@
     </div>
   </section>
 
-  <section id="upcoming" aria-label="Upcoming appointment"></section>
+  <section style="margin-top: 1.5rem;" id="approvals" aria-label="Needs your approval"></section>
+  <section style="margin-top: 1.5rem;" id="upcoming" aria-label="Upcoming appointment"></section>
 
   <section class="home-section" aria-labelledby="cat-title">
     <div class="home-section__head"><h2 id="cat-title">What are you looking for</h2></div>

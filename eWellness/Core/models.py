@@ -68,11 +68,15 @@ class PlatformSetting(models.Model):
 
     # --- Appointment rules ---
     require_vendor_acceptance = models.BooleanField(
-        default=False,
+        default=True,
         help_text="ON: a paid appointment stays 'awaiting vendor acceptance' until the vendor accepts.",
     )
     allow_multiple_services_per_appointment = models.BooleanField(default=True)
     allow_customer_reschedule = models.BooleanField(default=True)
+    customer_reschedule_needs_vendor_approval = models.BooleanField(
+        default=True,
+        help_text="ON: when a customer picks a new time the partner must approve it. OFF: the new time applies at once.",
+    )
     allow_vendor_reschedule = models.BooleanField(default=True)
     vendor_reschedule_needs_customer_confirmation = models.BooleanField(default=True)
     reschedule_cutoff_hours = models.PositiveSmallIntegerField(

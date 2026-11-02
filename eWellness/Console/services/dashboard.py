@@ -3,17 +3,15 @@ from collections import OrderedDict
 from datetime import timedelta
 from decimal import Decimal
 
-from django.db.models import Count, Q, Sum
+from django.db.models import Count, Sum
 from django.db.models.functions import TruncDate
 from django.utils import timezone
 
 from Appointment.models import Appointment
-from Catalog.models import VendorService
 from Console import common
 from Console.common import num
-from Console.services import finance
+from Console.services import approvals, finance
 from Core.models import ServiceCategory
-from DataSync.models import DataSyncBatch
 from Finance.models import VendorPayout
 from UserDetail.models import StaffProfile, User
 from Vendor.models import Vendor
@@ -79,11 +77,11 @@ def overview(user, params):
     top_vendors = [{'id': r['vendor_id'], 'name': r['vendor__name'], 'bookings': r['n'],
                     **({'collected': num(r['paid'])} if can_finance else {})} for r in top]
 
+    approval_counts = approvals.summary()
     attention = {
-        'pending_tests': VendorService.objects.filter(Q(status=VendorService.STATUS_PENDING) | ~Q(pending_changes={}),
-                                                      vendor__approval_status=Vendor.APPROVAL_APPROVED).count(),
-        'pending_vendors': Vendor.objects.filter(approval_status=Vendor.APPROVAL_PENDING).count(),
-        'pending_batches': DataSyncBatch.objects.filter(status=DataSyncBatch.STATUS_PENDING).count(),
+        'pending_tests': approval_counts['tests'],
+        'pending_vendors': approval_counts['vendors'],
+        'pending_batches': approval_counts['batches'],
         'awaiting_vendor': kpis['awaiting_vendor'],
         'reports_pending': kpis['reports_pending'],
         'refunds_pending': live.filter(payment_status=Appointment.PAYMENT_REFUND_PENDING).count(),
@@ -92,9 +90,11 @@ def overview(user, params):
         attention['draft_payouts'] = VendorPayout.objects.filter(status=VendorPayout.STATUS_DRAFT).count()
 
     recent = qs.select_related('vendor', 'customer').order_by('-created_at')[:8]
+    can_approve = common.has_permission(user, StaffProfile.PERM_VENDORS)
     return {
         'period': {'from': start.isoformat(), 'to': end.isoformat()},
         'can_finance': can_finance,
+        'approvals': approvals.pending_queue() if can_approve else None,
         'kpis': kpis,
         'by_status': by_status,
         'trend': [{'date': d.isoformat(), 'bookings': v['bookings'], 'collected': num(v['collected'])}

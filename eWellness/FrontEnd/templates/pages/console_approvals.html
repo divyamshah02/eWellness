@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block ccontent %}
-<div id="page" data-api="console-approval-api" data-vendor-api="console-vendor-api">
+<div id="page" data-api="console-approval-api" data-vendor-api="console-vendor-api" data-vendors-url="{% url 'staff-vendors' %}">
   <div class="c-note">Anything a vendor or third party uploads through the API stays here and is <b>not visible to customers</b> until you approve it. Approving an edit to an existing test applies the new price or details at that moment.</div>
   <div id="counts"></div>
   <div class="c-tabs" id="tabs" role="tablist" aria-label="Approval queues">

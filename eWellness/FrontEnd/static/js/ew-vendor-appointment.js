@@ -12,13 +12,19 @@
       return '<div class="v-row' + (r[2] ? ' is-total' : '') + '"><span>' + esc(r[0]) + '</span><b>' + r[1] + '</b></div>';
     }).join('') + '</div>';
   }
-  const panel = function (title, inner) { return '<section class="account-card mb-3"><h2 class="h6 fw-bold mb-3">' + title + '</h2>' + inner + '</section>'; };
+  const panel = function (title, inner) { return '<section class="account-card mb-3"><h2 class="h4 fw-bold mb-2 mt-4">' + title + '</h2>' + inner + '<hr></section>'; };
 
   function docUrl(d) { return root.dataset.document + '?appointment_id=' + id + '&document_id=' + d.id; }
 
   function actionsPanel(a) {
     const buttons = [];
-    if (a.can_accept) buttons.push('<button class="btn btn-ew" data-act="accept"><i class="bi bi-check2-circle me-1"></i>Accept booking</button>');
+    if (a.can_accept) buttons.push('<button class="btn btn-ew" data-act="accept"><i class="bi bi-check2-circle me-1"></i>Approve booking</button>');
+    if (a.can_answer_reschedule) {
+      buttons.push('<button class="btn btn-ew" data-act="approve-time"><i class="bi bi-check2-circle me-1"></i>Approve new time</button>');
+      const counter = data.pending_reschedule && data.pending_reschedule.is_counter;
+      if (!counter) buttons.push('<button class="btn btn-ew-outline" data-act="decline-time"><i class="bi bi-x-circle me-1"></i>Decline</button>');
+      buttons.push('<button class="btn btn-ew-outline" data-act="reschedule"><i class="bi bi-calendar2-week me-1"></i>Suggest another time</button>');
+    }
     if (a.can_mark_visit) {
       buttons.push('<button class="btn btn-ew" data-act="visited"><i class="bi bi-person-check me-1"></i>Patient visited</button>');
       buttons.push('<button class="btn btn-ew-danger" data-act="not-visited"><i class="bi bi-person-x me-1"></i>Did not visit</button>');
@@ -35,7 +41,8 @@
       return '<div class="v-doc"><i class="bi ' + (d.is_image ? 'bi-file-earmark-image' : 'bi-file-earmark-pdf') + '"></i>' +
         '<div class="v-doc__body"><strong>' + esc(d.title) + '</strong><small>' + esc(d.type_label) + ' &middot; ' + esc(d.size) + ' &middot; ' + esc(d.uploaded_at) + '</small>' +
         (d.remarks ? '<small>' + esc(d.remarks) + '</small>' : '') + '</div>' +
-        '<a class="v-iconbtn" href="' + docUrl(d) + '" target="_blank" rel="noopener" aria-label="Open ' + esc(d.title) + '"><i class="bi bi-box-arrow-up-right"></i></a>' +
+        '<button type="button" class="v-iconbtn" data-view="' + d.id + '" aria-label="View ' + esc(d.title) + '"><i class="bi bi-eye"></i></button>' +
+        '<a class="v-iconbtn" href="' + docUrl(d) + '&download=1" download aria-label="Download ' + esc(d.title) + '"><i class="bi bi-download"></i></a>' +
         (a.can_upload ? '<button type="button" class="v-iconbtn is-danger" data-del="' + d.id + '" aria-label="Remove ' + esc(d.title) + '"><i class="bi bi-trash"></i></button>' : '') + '</div>';
     }).join('') : V.empty('bi-folder2-open', a.can_upload ? 'No files yet. Upload the prescription and report.' : 'Files can be uploaded after the visit is marked.');
     const upload = a.can_upload
@@ -52,22 +59,31 @@
     document.getElementById('vap-sub').textContent = d.category;
     document.getElementById('vap-status').innerHTML = V.badge(d.status_label, d.status);
 
-    const pending = d.pending_reschedule
-      ? '<div class="v-banner"><i class="bi bi-hourglass-split"></i><div>New time proposed: ' + esc(d.pending_reschedule.date_label) + ', ' + esc(d.pending_reschedule.time) + '. Waiting for the customer to confirm.</div></div>' : '';
+    const pr = d.pending_reschedule;
+    const pending = pr
+      ? '<div class="v-banner"><i class="bi bi-hourglass-split"></i><div>' +
+        '<strong>' + (pr.by === 'customer'
+          ? (pr.is_counter ? 'The customer suggested another time instead of yours' : 'The customer asked to reschedule')
+          : 'Waiting for the customer to answer your new time') + '</strong><br>' +
+        'Current: <s>' + esc(pr.old_date_label) + ', ' + esc(pr.old_time) + '</s><br>' +
+        (pr.by === 'customer' ? 'Requested: <b>' : 'Proposed: <b>') + esc(pr.date_label) + ', ' + esc(pr.time) + '</b>' +
+        (pr.reason ? '<br>Reason: ' + esc(pr.reason) : '') + '</div></div>' : '';
     const reschedInfo = d.reschedule_count ? '<p class="v-help">Rescheduled ' + d.reschedule_count + ' time(s). Originally ' + esc(d.original) + '.</p>' : '';
 
     const main =
       pending +
-      panel('Visit', rows([
+      panel('Visit Details', rows([
         ['Date', esc(d.date_label)], ['Time', esc(d.time)],
         ['Visit', esc(d.visit_label || 'Not marked yet')], ['Report', esc(d.report_label || '-')],
       ]) + reschedInfo) +
       actionsPanel(d.actions) +
-      panel('Tests booked', d.items.map(function (i) {
+      panel('Tests booked (your rate before GST)', d.items.map(function (i) {
         return '<div class="v-row"><span>' + esc(i.name) + (i.quantity > 1 ? ' x' + i.quantity : '') +
           (i.fasting ? '<br><small class="text-danger">Fasting required</small>' : '') +
           (i.preparation ? '<br><small>' + esc(i.preparation) + '</small>' : '') + '</span><b>' + EW.rupee(i.rate) + '</b></div>';
-      }).join('') + '<div class="v-row is-total"><span>Your payable</span><b>' + EW.rupee(d.payable) + '</b></div>' +
+      }).join('') +
+        (d.gst > 0 ? '<div class="v-row"><span>Total before GST</span><b>' + EW.rupee(d.taxable) + '</b></div><div class="v-row"><span>GST</span><b>' + EW.rupee(d.gst) + '</b></div>' : '') +
+        '<div class="v-row is-total"><span>Your payable' + (d.gst > 0 ? ' (incl. GST)' : '') + '</span><b>' + EW.rupee(d.payable) + '</b></div>' +
         (d.settled ? '<p class="v-help">Included in a payout.</p>' : '')) +
       documentsPanel();
 
@@ -81,16 +97,20 @@
         '<textarea id="remarks" class="v-input" rows="4" maxlength="2000" placeholder="Add remarks about this appointment" aria-label="Remarks"' +
         (d.actions.can_edit_notes ? '' : ' disabled') + '>' + esc(d.vendor_remarks) + '</textarea>' +
         (d.actions.can_edit_notes ? '<button class="btn btn-ew-outline mt-2" data-act="save-remarks">Save remarks</button>' : '')) +
-      panel('Timeline', d.timeline.length ? '<div class="v-rows">' + d.timeline.map(function (t) {
-        return '<div class="v-row"><span>' + esc(t.label) + (t.note ? '<br><small>' + esc(t.note) + '</small>' : '') + '</span><b>' + esc(t.at) + '</b></div>';
-      }).join('') + '</div>' : '<p class="v-help">No activity yet.</p>');
+      panel('Timeline', d.timeline.length ? '<ol class="v-timeline">' + d.timeline.slice().reverse().map(function (t, i) {
+        return '<li class="v-tl' + (i === 0 ? ' is-latest' : '') + '"><span class="v-tl__dot" aria-hidden="true"></span>' +
+          '<div class="v-tl__body"><strong>' + esc(t.label) + '</strong>' +
+          (t.note ? '<p>' + esc(t.note) + '</p>' : '') +
+          '<time>' + esc(t.at) + '</time></div></li>';
+      }).join('') + '</ol>' : '<p class="v-help">No activity yet.</p>');
 
     body.innerHTML = '<div class="v-cols v-cols--detail"><div>' + main + '</div><div>' + side + '</div></div>';
   }
 
   async function post(url, payload, button, busyLabel) {
     EW.setBusy(button, true, busyLabel);
-    const res = await EW.api(url, { method: 'POST', data: Object.assign({ appointment_id: id }, payload || {}) });
+    const api_data = payload instanceof FormData ? payload : Object.assign({ appointment_id: id }, payload || {});
+    const res = await EW.api(url, { method: 'POST', data: api_data });
     EW.setBusy(button, false);
     if (!res.success) { EW.toast(res.error || 'Could not complete that.'); return null; }
     data = res.data;
@@ -109,6 +129,19 @@
       if (!visited && reason.length < 3) { EW.toast('Please select the reason the patient did not visit.'); return; }
       const ok = await post(root.dataset.visit, { visited: visited, reason: reason, remarks: m.el.querySelector('#m-remarks').value.trim() }, e.currentTarget, 'Saving');
       if (ok) m.close();
+    });
+  }
+
+  function declineTimeModal() {
+    const m = V.modal('Decline the new time',
+      '<p class="v-help">The customer keeps the original slot and receives your reason by email.</p>' +
+      V.field('Reason (required)', '<input id="d-reason" class="v-input" maxlength="200" placeholder="e.g. That slot is already full">'),
+      '<button class="btn btn-ew-outline" data-bs-dismiss="modal">Cancel</button><button class="btn btn-ew-danger" id="d-save">Decline</button>');
+    m.el.querySelector('#d-save').addEventListener('click', async function (e) {
+      const reason = m.el.querySelector('#d-reason').value.trim();
+      if (reason.length < 3) { EW.toast('Please add a short reason.'); return; }
+      const ok = await post(root.dataset.rescheduleAnswer, { accept: false, reason: reason }, e.currentTarget, 'Declining');
+      if (ok) { m.close(); EW.toast('Request declined.'); }
     });
   }
 
@@ -152,6 +185,18 @@
   }
 
   body.addEventListener('click', async function (e) {
+    const view = e.target.closest('[data-view]');
+    if (view) {
+      const doc = data.documents.filter(function (d) { return String(d.id) === view.dataset.view; })[0];
+      if (doc) {
+        EW.openDocument({
+          url: docUrl(doc), downloadUrl: docUrl(doc) + '&download=1', title: doc.title,
+          subtitle: doc.type_label + ' \u00b7 ' + doc.size, filename: doc.filename,
+          type: doc.is_pdf ? 'pdf' : (doc.is_image ? 'image' : undefined),
+        });
+      }
+      return;
+    }
     const del = e.target.closest('[data-del]');
     if (del) {
       if (await V.confirm('Remove file', 'This file will be removed from the appointment.', 'Remove')) {
@@ -162,7 +207,11 @@
     const btn = e.target.closest('[data-act]');
     if (!btn) return;
     switch (btn.dataset.act) {
-      case 'accept': post(root.dataset.accept, {}, btn, 'Accepting'); break;
+      case 'accept': post(root.dataset.accept, {}, btn, 'Approving').then(function (r) { if (r) EW.toast('Booking approved. The customer has been emailed.'); }); break;
+      case 'approve-time':
+        post(root.dataset.rescheduleAnswer, { accept: true }, btn, 'Approving').then(function (r) { if (r) EW.toast('New time approved.'); });
+        break;
+      case 'decline-time': declineTimeModal(); break;
       case 'visited': visitModal(true); break;
       case 'not-visited': visitModal(false); break;
       case 'reschedule': rescheduleModal(); break;

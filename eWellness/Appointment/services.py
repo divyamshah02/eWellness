@@ -7,6 +7,7 @@ from django.utils import timezone
 
 from Catalog.models import VendorService
 from Core.models import ActivityLog, PlatformSetting, ServiceCategory
+from Medical.models import DocumentAccessLog, MedicalDocument
 from Customer.services import (
     get_session_location, haversine_km, nearby_vendors, serialize_appointment, serialize_service, serialize_vendor, _money)
 from Payment.models import PaymentLink
@@ -135,7 +136,10 @@ def build_quote(vendor, service_ids):
     if len({s.service_category_id for s in services}) > 1:
         raise ServiceError('Please book one type of care at a time (for example tests and a consultation separately).')
 
-    lines, totals = [], {'base': Decimal('0'), 'gst': Decimal('0'), 'total': Decimal('0'), 'vendor': Decimal('0'), 'mrp': Decimal('0')}
+    # base / gst / total are what the customer pays. vendor_taxable is our rate before GST,
+    # vendor is that rate plus the vendor's GST, which is what we eventually pay the vendor.
+    lines = []
+    totals = {k: Decimal('0') for k in ('base', 'gst', 'total', 'vendor', 'vendor_taxable', 'mrp')}
     for service in services:
         base, gst, payable = service.base_amount, service.gst_amount, service.payable_amount
         lines.append({
@@ -148,10 +152,11 @@ def build_quote(vendor, service_ids):
         totals['base'] += base
         totals['gst'] += gst
         totals['total'] += payable
-        totals['vendor'] += Decimal(service.vendor_price)
-        totals['mrp'] += Decimal(service.mrp or 0) if service.mrp and service.mrp > service.customer_price else payable
+        totals['vendor_taxable'] += Decimal(service.vendor_price)
+        totals['vendor'] += service.vendor_payable_amount
+        totals['mrp'] += Decimal(service.mrp or 0) if service.mrp and service.mrp > base else base
 
-    savings = max(totals['mrp'] - totals['total'], Decimal('0'))
+    savings = max(totals['mrp'] - totals['base'], Decimal('0'))
     return {
         'lines': lines,
         'category': services[0].service_category,
@@ -168,7 +173,7 @@ def serialize_quote(quote):
     totals = quote['totals']
     return {
         'items': [{
-            'id': l['id'], 'name': l['name'], 'price': _money(l['total']), 'fasting': l['fasting'],
+            'id': l['id'], 'name': l['name'], 'price': _money(l['base']), 'fasting': l['fasting'],
         } for l in quote['lines']],
         'subtotal': _money(totals['base']),
         'gst': _money(totals['gst']),
@@ -250,13 +255,28 @@ def slots_for_day(vendor, day, exclude_appointment_id=None):
     return sorted(slots, key=lambda s: s['time'])
 
 
+def _lock_current_slot(slots, day, current):
+    """When moving an existing appointment, its own time can never be picked again."""
+    if current and day == current[0]:
+        marker = current[1].strftime('%H:%M')
+        for slot in slots:
+            if slot['time'] == marker:
+                slot.update(available=False, left=0, current=True)
+    return slots
+
+
 def build_schedule(vendor_id, selected_date=None, exclude_appointment_id=None):
     vendor = _live_vendor(vendor_id)
     today = timezone.localdate()
+    current = None
+    if exclude_appointment_id:
+        current = Appointment.objects.filter(pk=exclude_appointment_id, vendor=vendor).values_list(
+            'scheduled_date', 'start_time').first()
     days, first_open = [], None
     for offset in range(BOOKING_WINDOW_DAYS + 1):
         day = today + timedelta(days=offset)
-        open_count = sum(1 for s in slots_for_day(vendor, day, exclude_appointment_id) if s['available'])
+        day_slots = _lock_current_slot(slots_for_day(vendor, day, exclude_appointment_id), day, current)
+        open_count = sum(1 for s in day_slots if s['available'])
         days.append({
             'date': day.isoformat(), 'day': day.strftime('%d'), 'weekday': day.strftime('%a'),
             'month': day.strftime('%b'), 'is_today': offset == 0, 'open_slots': open_count,
@@ -268,7 +288,7 @@ def build_schedule(vendor_id, selected_date=None, exclude_appointment_id=None):
     return {
         'days': days,
         'selected_date': chosen.isoformat(),
-        'slots': slots_for_day(vendor, chosen, exclude_appointment_id),
+        'slots': _lock_current_slot(slots_for_day(vendor, chosen, exclude_appointment_id), chosen, current),
     }
 
 
@@ -311,7 +331,7 @@ def create_booking(user, data, booked_by=None, source=None, hold_minutes=None):
         patient_mobile=data.get('patient_mobile') or user.contact_number, customer_notes=data.get('notes', ''),
         scheduled_date=day, start_time=start_t, end_time=end_t,
         base_amount=money(totals['base']), gst_amount=money(totals['gst']), total_amount=money(totals['total']),
-        vendor_payable_amount=money(totals['vendor']), markup_amount=money(totals['base'] - totals['vendor']),
+        vendor_payable_amount=money(totals['vendor']), markup_amount=money(totals['base'] - totals['vendor_taxable']),
         status=Appointment.STATUS_PENDING_PAYMENT, slot_hold_expires_at=hold_until,
     )
     AppointmentItem.objects.bulk_create([
@@ -354,6 +374,37 @@ def _reschedule_state(appointment, config):
     return True, ''
 
 
+def _file_size_label(size):
+    if size >= 1024 * 1024:
+        return f'{size / (1024 * 1024):.1f} MB'
+    return f'{max(1, round(size / 1024))} KB'
+
+
+def _serialize_customer_document(doc):
+    content_type = doc.content_type or ''
+    is_pdf = content_type == 'application/pdf' or doc.original_filename.lower().endswith('.pdf')
+    return {
+        'id': doc.id, 'type': doc.document_type, 'type_label': doc.get_document_type_display(),
+        'title': doc.title or doc.original_filename or doc.get_document_type_display(),
+        'filename': doc.original_filename, 'size': _file_size_label(doc.file_size), 'remarks': doc.remarks,
+        'uploaded_at': timezone.localtime(doc.created_at).strftime('%d %b %Y, %I:%M %p'),
+        'is_image': content_type.startswith('image/'), 'is_pdf': is_pdf,
+    }
+
+
+def get_customer_document(user, appointment_id, document_id, download=False, ip=None):
+    """Only released, active files that belong to the signed-in customer are ever streamed."""
+    document = MedicalDocument.objects.filter(
+        pk=document_id, appointment_id=appointment_id, customer=user, active=True,
+        status=MedicalDocument.STATUS_RELEASED).first()
+    if not document:
+        raise ServiceError('This file is not available.', 404)
+    DocumentAccessLog.objects.create(
+        document=document, user=user, role='customer', ip_address=ip,
+        action=DocumentAccessLog.ACTION_DOWNLOAD if download else DocumentAccessLog.ACTION_VIEW)
+    return document
+
+
 def serialize_appointment_detail(appointment):
     config = PlatformSetting.get_solo()
     can_reschedule, reason = _reschedule_state(appointment, config)
@@ -366,6 +417,10 @@ def serialize_appointment_detail(appointment):
             'date_label': proposal.new_date.strftime('%A, %d %B %Y'),
             'time': proposal.new_start_time.strftime('%I:%M %p').lstrip('0'),
             'reason': proposal.reason,
+            'by': 'vendor' if proposal.requested_by_role == 'vendor' else 'customer',
+            'is_counter': proposal.is_counter,
+            'old_date_label': proposal.old_date.strftime('%A, %d %B %Y'),
+            'old_time': proposal.old_start_time.strftime('%I:%M %p').lstrip('0'),
         } if proposal else None),
         'id': appointment.id,
         'reference': appointment.reference_number,
@@ -389,7 +444,7 @@ def serialize_appointment_detail(appointment):
         'date': appointment.scheduled_date.isoformat(),
         'date_label': appointment.scheduled_date.strftime('%A, %d %B %Y'),
         'time': appointment.start_time.strftime('%I:%M %p').lstrip('0'),
-        'items': [{'name': i.service_name, 'price': _money(i.total_amount)} for i in appointment.items.all()],
+        'items': [{'name': i.service_name, 'price': _money(i.base_amount)} for i in appointment.items.all()],
         'amounts': {
             'subtotal': _money(appointment.base_amount), 'gst': _money(appointment.gst_amount),
             'total': _money(appointment.total_amount), 'paid': _money(appointment.amount_paid),
@@ -399,6 +454,10 @@ def serialize_appointment_detail(appointment):
         'reschedule_blocked_reason': '' if can_reschedule else reason,
         'reschedule_count': appointment.reschedule_count,
         'fasting': any(i.service and i.service.fasting_required for i in appointment.items.all()),
+        'report_status': appointment.report_status,
+        'documents': [
+            _serialize_customer_document(d) for d in
+            appointment.documents.filter(active=True, status=MedicalDocument.STATUS_RELEASED).order_by('document_type', '-created_at')],
         'timeline': [{
             'status': h.to_status, 'label': dict(Appointment.STATUS_CHOICES).get(h.to_status, h.to_status),
             'at': timezone.localtime(h.created_at).strftime('%d %b, %I:%M %p'), 'note': h.note,
@@ -444,11 +503,47 @@ def get_customer_appointment(user, appointment_id):
 
 @transaction.atomic
 def reschedule(user, appointment, day, start_t, reason=''):
+    proposal = pending_reschedule(appointment) if appointment.status == Appointment.STATUS_RESCHEDULE_PENDING else None
+    if proposal and proposal.requested_by_role == 'vendor':
+        # The partner cannot take the original time, so the customer suggests another one and the partner must approve it.
+        return request_reschedule(user, appointment, day, start_t, reason, counter=True)
     config = PlatformSetting.get_solo()
     allowed, message = _reschedule_state(appointment, config)
     if not allowed:
         raise ServiceError(message, 400)
-    return apply_reschedule(user, appointment, day, start_t, reason)
+    if not config.customer_reschedule_needs_vendor_approval:
+        return apply_reschedule(user, appointment, day, start_t, reason)
+    return request_reschedule(user, appointment, day, start_t, reason)
+
+
+def _slot_end(appointment, day, start_t):
+    length = datetime.combine(appointment.scheduled_date, appointment.end_time or appointment.start_time) - datetime.combine(
+        appointment.scheduled_date, appointment.start_time)
+    return (datetime.combine(day, start_t) + (length if length.total_seconds() > 0 else timedelta(minutes=30))).time()
+
+
+def request_reschedule(user, appointment, day, start_t, reason='', counter=False):
+    """Customer asks for a new time. The old time stays booked until the partner approves.
+
+    `counter` means the customer is answering a partner proposal with another time."""
+    if day == appointment.scheduled_date and start_t == appointment.start_time:
+        raise ServiceError('Please choose a different date or time.')
+    _ensure_slot_open(appointment.vendor, day, start_t, exclude_appointment_id=appointment.pk)
+    appointment.reschedules.filter(status=RescheduleRequest.STATUS_PENDING).update(status=RescheduleRequest.STATUS_EXPIRED)
+    proposal = RescheduleRequest.objects.create(
+        appointment=appointment, requested_by=user, requested_by_role=user.role,
+        old_date=appointment.scheduled_date, old_start_time=appointment.start_time,
+        new_date=day, new_start_time=start_t, new_end_time=_slot_end(appointment, day, start_t), reason=reason[:255],
+        is_counter=counter, status=RescheduleRequest.STATUS_PENDING)
+    previous = appointment.status
+    appointment.status = Appointment.STATUS_RESCHEDULE_PENDING
+    appointment.save()
+    _log_status(appointment, previous, appointment.status, user,
+                f'Customer suggested {day:%d %b} {start_t:%I:%M %p} instead, waiting for the partner' if counter
+                else f'Customer asked for {day:%d %b} {start_t:%I:%M %p}, waiting for the partner')
+    from Notification import services as notification_services
+    notification_services.reschedule_requested(appointment, proposal)
+    return appointment
 
 
 def apply_reschedule(user, appointment, day, start_t, reason=''):
@@ -479,12 +574,8 @@ def pending_reschedule(appointment):
     return appointment.reschedules.filter(status=RescheduleRequest.STATUS_PENDING).order_by('-created_at').first()
 
 
-@transaction.atomic
-def respond_reschedule(user, appointment, accept):
-    """Customer answers a new time proposed by the vendor."""
-    request_row = pending_reschedule(appointment)
-    if not request_row or appointment.status != Appointment.STATUS_RESCHEDULE_PENDING:
-        raise ServiceError('There is no new time waiting for your answer.')
+def resolve_pending_reschedule(user, appointment, request_row, accept, who, decline_reason=''):
+    """Applies or drops a pending time change. `who` is the side answering: 'Customer' or 'Partner'."""
     if accept:
         _ensure_slot_open(appointment.vendor, request_row.new_date, request_row.new_start_time, exclude_appointment_id=appointment.pk)
         if appointment.reschedule_count == 0:
@@ -494,16 +585,46 @@ def respond_reschedule(user, appointment, accept):
         appointment.end_time = request_row.new_end_time
         appointment.reschedule_count += 1
         request_row.status = RescheduleRequest.STATUS_ACCEPTED
-        note = f'Customer accepted the new time: {request_row.new_date:%d %b} {request_row.new_start_time:%I:%M %p}'
+        note = f'{who} accepted the new time: {request_row.new_date:%d %b} {request_row.new_start_time:%I:%M %p}'
+        appointment.status = Appointment.STATUS_CONFIRMED
+        now = timezone.now()
+        appointment.confirmed_at = appointment.confirmed_at or now
+        if request_row.requested_by_role == 'vendor' or who == 'Partner':
+            appointment.vendor_accepted_at = appointment.vendor_accepted_at or now
     else:
         request_row.status = RescheduleRequest.STATUS_REJECTED
-        note = 'Customer kept the original time'
+        note = f'{who} kept the original time' + (f': {decline_reason.strip()}' if decline_reason.strip() else '')
+        appointment.status = Appointment.STATUS_CONFIRMED if appointment.confirmed_at else Appointment.STATUS_AWAITING_VENDOR
     request_row.responded_at = timezone.now()
     request_row.save()
-    appointment.status = Appointment.STATUS_CONFIRMED
     appointment.save()
-    _log_status(appointment, Appointment.STATUS_RESCHEDULE_PENDING, appointment.status, user, note)
+    _log_status(appointment, Appointment.STATUS_RESCHEDULE_PENDING, appointment.status, user, note[:255])
+    from Notification import services as notification_services
+    notification_services.reschedule_answered(appointment, request_row, accept, decline_reason)
     return appointment
+
+
+@transaction.atomic
+def respond_reschedule(user, appointment, accept):
+    """Customer answers a new time proposed by the partner, or withdraws their own request."""
+    request_row = pending_reschedule(appointment)
+    if not request_row or appointment.status != Appointment.STATUS_RESCHEDULE_PENDING:
+        raise ServiceError('There is no new time waiting for your answer.')
+    if request_row.requested_by_role == 'vendor' and not accept:
+        raise ServiceError('The original time is no longer available. Accept the new time or suggest another one.')
+    if request_row.requested_by_role != 'vendor':
+        if accept:
+            raise ServiceError('This request is waiting for the partner to approve it.')
+        if request_row.is_counter:
+            raise ServiceError('The original time is no longer available, so this request cannot be withdrawn. Please wait for the partner.')
+        request_row.status = RescheduleRequest.STATUS_EXPIRED
+        request_row.responded_at = timezone.now()
+        request_row.save()
+        appointment.status = Appointment.STATUS_CONFIRMED if appointment.confirmed_at else Appointment.STATUS_AWAITING_VENDOR
+        appointment.save()
+        _log_status(appointment, Appointment.STATUS_RESCHEDULE_PENDING, appointment.status, user, 'Customer withdrew the new time request')
+        return appointment
+    return resolve_pending_reschedule(user, appointment, request_row, accept, 'Customer')
 
 
 def distance_to_vendor(request, vendor):

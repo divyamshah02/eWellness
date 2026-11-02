@@ -1,5 +1,14 @@
-- decrease font size of customer side app as it is too zoomed in
-- when the vendor reschedules the appointment than customer doesnot get any notificaiton and who will approve this reschdule as it says awaiting approval but in customer side there is no approval flow - also in the dashboard ther should be 2 sections once for upcoming appointment (which is working) and thna this type of approval things whcih needs to be first
+Customer Side
+XX - decrease font size of customer side app as it is too zoomed in in mobile version see do one thing keep one universal type of thing so i can update it by testing and stuff 
+XX - when the vendor reschedules the appointment than customer doesnot get any notificaiton and who will approve this reschdule as it says awaiting approval but in customer side there is no approval flow so need to create customer side approval flow - also in the dashboard there should be 2 sections once for upcoming appointment (which is working) and than this type of approval things whcih needs to be first
 
-- Let admin upload all the details through excel - new vendors (proper excel with a template and one even filled for reference) than to add customers smae template and one reference
+Admin / Staff portal
+XX - Let admin upload all the details through excel - new vendors (proper excel with a template and one even filled for reference) than to add customers smae template and one reference
+XX - Events management for admin for CRUD and also proper filters and events payout as well - basically staff will create events like webinar - yoga session and things like that in this see there is two things - first free event (in this two things like if the event is free for customers but the company has to pay to the vendor than it should be marked and a simple invoice type of thing will be generated for accounts team) and than other type directly paid so customers will pay and than join - see the payment is also needs to be tracked properly like accounts like if the appointment is booked at 500 than with 18% gst total 590 so in accounts everything needs to be tracked
+XX - Event booking flow for custoemr and just like we did for admin to let the mbook on behalf of custoemr same for events
+
+Vendor side
+XX - Have to create a vendor appointment approval flow so once appointment is booked (payment completed) than mail should be like appointment is booked (change the word) once the clinic approves it -- and when approved than an email to be sent of appointment approved or something -- and also if customer reschedules than it should be in approval flow showing the old timing
+XX - need to update the UI/UX check the attached screenshots of the vendor side screens 
+
 

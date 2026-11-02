@@ -4,7 +4,7 @@ Run:  python manage.py seed_demo
 Safe to run again (it updates instead of duplicating). All names are fictional.
 """
 from datetime import time, timedelta
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from django.core.management.base import BaseCommand
 from django.db import transaction
@@ -17,6 +17,10 @@ from Events.models import Event
 from UserDetail.models import CustomerProfile, StaffProfile, User
 from Vendor.models import Vendor
 
+# What we pay the vendor, before GST, as a share of the test price. 500 -> 350.
+VENDOR_SHARE = Decimal('0.70')
+GST_PERCENT = Decimal('18')
+
 SERVICE_CATEGORIES = [
     ('dc-test', 'Diagnostic Tests', 'Blood, radiology and full-body health check-ups', 'bi-droplet-half', True, 1),
     ('dental-checkup', 'Dental Check-up', 'Cleaning, scaling and oral health screening', 'bi-emoji-smile', True, 2),
@@ -25,26 +29,26 @@ SERVICE_CATEGORIES = [
     ('ipd', 'Hospital (IPD) Info', 'Find hospitals, beds and cashless facilities', 'bi-hospital', False, 5),
 ]
 
-# (name, code, test category, type, base vendor price, mrp factor, fasting, sample, tat hours, home collection, gst%)
+# (name, code, test category, type, test price before GST (what the customer pays), mrp factor, fasting, sample, tat hours, home collection, gst%)
 DC_TESTS = [
-    ('Complete Blood Count (CBC)', 'CBC', 'Blood Tests', 'test', 250, 1.5, False, 'Blood', 6, True, 0),
+    ('Complete Blood Count (CBC)', 'CBC', 'Blood Tests', 'test', 300, 1.5, False, 'Blood', 6, True, 0),
     ('Lipid Profile', 'LIPID', 'Blood Tests', 'test', 450, 1.6, True, 'Blood', 8, True, 0),
     ('HbA1c (Diabetes)', 'HBA1C', 'Blood Tests', 'test', 400, 1.5, False, 'Blood', 8, True, 0),
     ('Thyroid Profile (T3, T4, TSH)', 'THYROID', 'Blood Tests', 'test', 500, 1.6, False, 'Blood', 12, True, 0),
-    ('Vitamin D (25-OH)', 'VITD', 'Blood Tests', 'test', 900, 1.7, False, 'Blood', 24, True, 0),
-    ('Liver Function Test (LFT)', 'LFT', 'Blood Tests', 'test', 550, 1.5, True, 'Blood', 10, True, 0),
-    ('Kidney Function Test (KFT)', 'KFT', 'Blood Tests', 'test', 550, 1.5, False, 'Blood', 10, True, 0),
-    ('Chest X-Ray (PA view)', 'XRAY-CHEST', 'Radiology', 'test', 350, 1.4, False, '', 2, False, 0),
-    ('USG Abdomen & Pelvis', 'USG-AP', 'Radiology', 'test', 1100, 1.5, True, '', 4, False, 0),
-    ('ECG (12 lead)', 'ECG', 'Cardiac', 'test', 250, 1.6, False, '', 1, False, 0),
-    ('2D Echo', 'ECHO', 'Cardiac', 'test', 1800, 1.5, False, '', 2, False, 0),
-    ('Basic Health Check-up (35 tests)', 'PKG-BASIC', 'Health Packages', 'package', 999, 2.0, True, 'Blood, Urine', 24, True, 18),
-    ('Full Body Check-up (72 tests)', 'PKG-FULL', 'Health Packages', 'package', 1999, 2.2, True, 'Blood, Urine', 36, True, 18),
-    ('Senior Citizen Health Package', 'PKG-SENIOR', 'Health Packages', 'package', 2799, 2.0, True, 'Blood, Urine', 36, True, 18),
+    ('Vitamin D (25-OH)', 'VITD', 'Blood Tests', 'test', 1000, 1.7, False, 'Blood', 24, True, 0),
+    ('Liver Function Test (LFT)', 'LFT', 'Blood Tests', 'test', 600, 1.5, True, 'Blood', 10, True, 0),
+    ('Kidney Function Test (KFT)', 'KFT', 'Blood Tests', 'test', 600, 1.5, False, 'Blood', 10, True, 0),
+    ('Chest X-Ray (PA view)', 'XRAY-CHEST', 'Radiology', 'test', 400, 1.4, False, '', 2, False, 0),
+    ('USG Abdomen & Pelvis', 'USG-AP', 'Radiology', 'test', 1200, 1.5, True, '', 4, False, 0),
+    ('ECG (12 lead)', 'ECG', 'Cardiac', 'test', 300, 1.6, False, '', 1, False, 0),
+    ('2D Echo', 'ECHO', 'Cardiac', 'test', 2000, 1.5, False, '', 2, False, 0),
+    ('Basic Health Check-up (35 tests)', 'PKG-BASIC', 'Health Packages', 'package', 1000, 2.0, True, 'Blood, Urine', 24, True, 18),
+    ('Full Body Check-up (72 tests)', 'PKG-FULL', 'Health Packages', 'package', 2000, 2.2, True, 'Blood, Urine', 36, True, 18),
+    ('Senior Citizen Health Package', 'PKG-SENIOR', 'Health Packages', 'package', 3000, 2.0, True, 'Blood, Urine', 36, True, 18),
 ]
 OPD_SERVICES = [
-    ('General Physician Consultation', 'OPD-GP', 'Consultations', 'consultation', 400, 1.5, False, '', None, False, 0),
-    ('Cardiologist Consultation', 'OPD-CARD', 'Consultations', 'consultation', 900, 1.4, False, '', None, False, 0),
+    ('General Physician Consultation', 'OPD-GP', 'Consultations', 'consultation', 500, 1.5, False, '', None, False, 0),
+    ('Cardiologist Consultation', 'OPD-CARD', 'Consultations', 'consultation', 1000, 1.4, False, '', None, False, 0),
     ('Pediatrician Consultation', 'OPD-PED', 'Consultations', 'consultation', 600, 1.4, False, '', None, False, 0),
     ('Orthopedic Consultation', 'OPD-ORTH', 'Consultations', 'consultation', 800, 1.4, False, '', None, False, 0),
     ('Dermatologist Consultation', 'OPD-DERM', 'Consultations', 'consultation', 700, 1.4, False, '', None, False, 0),
@@ -52,17 +56,17 @@ OPD_SERVICES = [
 DENTAL_SERVICES = [
     ('Dental Check-up & Consultation', 'DEN-CHK', 'Dental', 'checkup', 300, 1.6, False, '', None, False, 0),
     ('Teeth Cleaning & Scaling', 'DEN-SCALE', 'Dental', 'checkup', 800, 1.6, False, '', None, False, 0),
-    ('Teeth Whitening', 'DEN-WHITE', 'Dental', 'checkup', 3500, 1.6, False, '', None, False, 18),
+    ('Teeth Whitening', 'DEN-WHITE', 'Dental', 'checkup', 4000, 1.6, False, '', None, False, 18),
     ('Full Mouth Dental X-Ray (OPG)', 'DEN-OPG', 'Dental', 'test', 600, 1.5, False, '', 1, False, 0),
 ]
 EYE_SERVICES = [
     ('Comprehensive Eye Check-up', 'EYE-COMP', 'Eye', 'checkup', 400, 1.6, False, '', None, False, 0),
-    ('Computerised Vision Test', 'EYE-VIS', 'Eye', 'checkup', 250, 1.6, False, '', None, False, 0),
-    ('Retina Screening (Fundus)', 'EYE-FUND', 'Eye', 'test', 900, 1.5, False, '', 2, False, 0),
+    ('Computerised Vision Test', 'EYE-VIS', 'Eye', 'checkup', 300, 1.6, False, '', None, False, 0),
+    ('Retina Screening (Fundus)', 'EYE-FUND', 'Eye', 'test', 1000, 1.5, False, '', 2, False, 0),
     ('Glaucoma Screening', 'EYE-GLAU', 'Eye', 'test', 700, 1.5, False, '', 2, False, 0),
 ]
 
-# name, category, area, lat, lng, address line, pincode, price multiplier, accreditation, extra flags
+# name, category, area, lat, lng, address line, pincode, price multiplier (rounded to the nearest 50), accreditation, extra flags
 VENDORS = [
     ('Sterling Diagnostics', 'diagnostic_centre', 'Navrangpura', 23.0395, 72.5617, 'Swastik Cross Roads, C G Road', '380009', 1.00, 'NABL', {}),
     ('Pulse Path Labs', 'diagnostic_centre', 'Satellite', 23.0262, 72.5846, 'Jodhpur Cross Roads', '380015', 0.95, 'NABL', {}),
@@ -187,6 +191,10 @@ class Command(BaseCommand):
                 slot_duration_minutes=30, capacity_per_slot=2))
         VendorAvailability.objects.bulk_create(rows)
 
+    @staticmethod
+    def _round_to_50(value):
+        return max(Decimal('50'), (value / 50).to_integral_value(rounding=ROUND_HALF_UP) * 50)
+
     def _test_category(self, cache, name):
         if name not in cache:
             slug = name.lower().replace(' ', '-').replace('&', 'and')
@@ -205,10 +213,9 @@ class Command(BaseCommand):
         for category_code, catalog in plan:
             for order, row in enumerate(catalog):
                 name, code, group, kind, base, mrp_factor, fasting, sample, tat, home, gst = row
-                vendor_price = (Decimal(base) * Decimal(str(multiplier))).quantize(Decimal('1'))
-                markup = Decimal('12')
-                customer_price = (vendor_price * (100 + markup) / 100).quantize(Decimal('1'))
-                mrp = (customer_price * Decimal(str(mrp_factor))).quantize(Decimal('1'))
+                customer_price = self._round_to_50(Decimal(base) * Decimal(str(multiplier)))
+                vendor_price = (customer_price * VENDOR_SHARE).quantize(Decimal('1'), rounding=ROUND_HALF_UP)
+                mrp = customer_price
                 VendorService.objects.update_or_create(
                     vendor=vendor, code=code,
                     defaults={
@@ -218,9 +225,9 @@ class Command(BaseCommand):
                         'fasting_required': fasting, 'sample_type': sample, 'report_tat_hours': tat,
                         'home_collection_available': home and vendor.category == 'diagnostic_centre',
                         'preparation_instructions': '8-12 hours fasting required. Water is allowed.' if fasting else '',
-                        'mrp': mrp, 'vendor_price': vendor_price, 'markup_type': VendorService.MARKUP_PERCENT,
-                        'markup_value': markup, 'customer_price': customer_price,
-                        'gst_percent': Decimal(gst) or Decimal('18'), 'price_includes_gst': False,
+                        'mrp': mrp, 'vendor_price': vendor_price, 'markup_type': VendorService.MARKUP_NONE,
+                        'markup_value': Decimal('0'), 'customer_price': customer_price,
+                        'gst_percent': Decimal(gst) or GST_PERCENT, 'price_includes_gst': False,
                         'is_featured': kind == 'package' or code in ('CBC', 'EYE-COMP', 'DEN-CHK', 'OPD-GP'),
                         'display_order': order,
                     })

@@ -5,6 +5,10 @@ Money identity used everywhere (per appointment):
 where
     platform share  =  customer base amount  -  vendor taxable value
     net GST         =  GST collected from the customer  -  GST charged by the vendor
+
+Worked example (18% GST, vendor registered for GST):
+    customer pays 500 + 90 GST = 590        vendor rate 350 + 63 GST = 413 payable
+    platform share = 500 - 350 = 150        net GST = 90 - 63 = 27        590 = 413 + 150 + 27
 """
 from datetime import datetime
 from decimal import Decimal
@@ -38,42 +42,32 @@ PAYOUT_TRANSITIONS = {
 
 
 # ------------------------------------------------------------------ calculations
-def _item_vendor_tax(item):
-    """Vendor GST inside one line, returns (vendor_total, vendor_gst)."""
-    value = Decimal(item.vendor_price or 0) * item.quantity
-    rate = Decimal(item.gst_percent or 0)
-    inclusive = item.service.price_includes_gst if item.service_id else True
-    if inclusive:
-        return value, value - (value * 100 / (100 + rate))
-    gst = value * rate / 100
-    return value + gst, gst
+def _item_vendor_taxable(item):
+    """The agreed vendor rate for one line, always before GST."""
+    return Decimal(item.vendor_price or 0) * item.quantity
 
 
 def appointment_finance(appointment):
-    """Full money split of one appointment, items prefetched."""
+    """Full money split of one appointment, items prefetched.
+
+    vendor_payable is the frozen amount stored when the booking was made (rate plus the vendor's GST);
+    the vendor's GST is whatever sits above the agreed rate, so the split always adds up."""
     payable = money(appointment.vendor_payable_amount)
-    vendor_gst = ZERO
-    lines = []
-    raw_gst_total = ZERO
-    raw = []
-    for item in appointment.items.all():
-        total, gst = _item_vendor_tax(item)
-        raw.append((item, total, gst))
-        raw_gst_total += gst
-    gross_raw = sum((t for _, t, _ in raw), ZERO)
-    if payable > 0 and appointment.vendor.gst_registered and gross_raw > 0:
-        vendor_gst = money(payable * (raw_gst_total / gross_raw))
+    items = list(appointment.items.all())
+    vendor_taxable = min(money(sum((_item_vendor_taxable(i) for i in items), ZERO)), payable)
+    vendor_gst = payable - vendor_taxable
+    raw_gst_total = sum((_item_vendor_taxable(i) * Decimal(i.gst_percent or 0) / 100 for i in items), ZERO)
     scale = (vendor_gst / raw_gst_total) if raw_gst_total > 0 else Decimal(0)
-    for item, _, gst in raw:
+    lines = []
+    for item in items:
         lines.append({
             'rate': Decimal(item.gst_percent or 0),
             'base': money(item.base_amount),
             'gst': money(item.gst_amount),
-            'vendor_gst': money(gst * scale),
+            'vendor_gst': money(_item_vendor_taxable(item) * Decimal(item.gst_percent or 0) / 100 * scale),
         })
     base = money(appointment.base_amount)
     gst_collected = money(appointment.gst_amount)
-    vendor_taxable = payable - vendor_gst
     return {
         'base': base,
         'gst': gst_collected,

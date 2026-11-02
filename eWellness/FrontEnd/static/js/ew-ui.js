@@ -82,7 +82,8 @@
         return '<div class="slot-group"><h3>' + EW.esc(period) + '</h3><div class="slot-grid">' + groups[period].map(function (s) {
           const active = s.time === state.time;
           return '<button type="button" class="slot-btn' + (active ? ' is-active' : '') + '" data-time="' + s.time + '" data-label="' + EW.esc(s.label) + '"' +
-            (s.available ? '' : ' disabled') + ' aria-pressed="' + active + '">' + EW.esc(s.label) + '</button>';
+            (s.available ? '' : ' disabled') + (s.current ? ' title="Current appointment time"' : '') + ' aria-pressed="' + active + '">' +
+            EW.esc(s.label) + (s.current ? '<small class="d-block">Current</small>' : '') + '</button>';
         }).join('') + '</div></div>';
       }).join('');
     }

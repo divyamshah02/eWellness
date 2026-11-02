@@ -5,10 +5,12 @@ from django.db.models import Min, Q
 from django.templatetags.static import static
 from django.utils import timezone
 
-from Appointment.models import Appointment
+from Appointment.models import Appointment, RescheduleRequest
 from Catalog.models import VendorService
 from Core.models import PlatformSetting, ServiceCategory
-from Events.models import Event
+from Events.models import Event, EventRegistration
+from Payment.models import PaymentLink
+from utils.exceptions import ServiceError
 from Vendor.models import Vendor
 
 SESSION_LOCATION_KEY = 'ew_location'
@@ -141,6 +143,7 @@ def serialize_service(service, origin=None):
         'distance_km': distance,
         'mrp': _money(service.mrp) if discount else None,
         'price': _money(price),
+        'gst_percent': float(service.gst_percent or 0),
         'discount_percent': discount,
         'fasting_required': service.fasting_required,
         'home_collection': service.home_collection_available,
@@ -168,6 +171,13 @@ def serialize_event(event):
         'city': event.city,
         'is_paid': event.is_paid,
         'price': _money(event.price) if event.is_paid else 0,
+        'payable_amount': _money(event.payable_amount) if event.is_paid else 0,
+        'gst_percent': _money(event.gst_percent) if event.is_paid else 0,
+        'price_includes_gst': event.price_includes_gst,
+        'short_description': event.short_description,
+        'speaker_name': event.speaker_name,
+        'seats_left': event.seats_left,
+        'open': event.is_open_for_registration,
         'capacity': event.capacity,
         'banner': static(f'img/events/{banner_key}.png'),
     }
@@ -187,8 +197,36 @@ def serialize_appointment(appointment):
         'time': appointment.start_time.strftime('%I:%M %p').lstrip('0'),
         'status': appointment.status,
         'status_label': appointment.get_status_display(),
-        'needs_payment': appointment.status == 'pending_payment',
-    }
+  'needs_payment': appointment.status == 'pending_payment',
+  }
+
+
+def _short_time(value):
+    return value.strftime('%I:%M %p').lstrip('0')
+
+
+def customer_pending_approvals(user):
+    """Times a partner proposed that the customer still has to accept or decline."""
+    rows = (
+        RescheduleRequest.objects
+        .filter(appointment__customer=user, appointment__status=Appointment.STATUS_RESCHEDULE_PENDING,
+                status=RescheduleRequest.STATUS_PENDING, requested_by_role='vendor')
+        .select_related('appointment', 'appointment__vendor', 'appointment__service_category')
+        .order_by('-created_at')
+    )
+    seen, result = set(), []
+    for row in rows:
+        if row.appointment_id in seen:
+            continue
+        seen.add(row.appointment_id)
+        item = serialize_appointment(row.appointment)
+        item.update({
+            'old_label': f'{row.old_date:%a, %d %b} at {_short_time(row.old_start_time)}',
+            'new_label': f'{row.new_date:%a, %d %b} at {_short_time(row.new_start_time)}',
+            'reason': row.reason,
+        })
+        result.append(item)
+    return result
 
 
 # ---------------------------------------------------------------- queries
@@ -244,13 +282,57 @@ def update_profile(user, first_name, last_name, email):
     return serialize_profile(user)
 
 
-def list_events():
-    events = Event.objects.filter(active=True, status='published', end_datetime__gte=timezone.now()).order_by('start_datetime')[:30]
-    config = PlatformSetting.get_solo()
+def _my_registration(reg, origin):
+    link = None
+    if reg.status == EventRegistration.STATUS_PENDING_PAYMENT:
+        link = reg.payment_links.filter(status=PaymentLink.STATUS_ACTIVE).order_by('-created_at').first()
+        if link and not link.is_usable:
+            link = None
     return {
-        'events': [serialize_event(e) for e in events],
+        'id': reg.id, 'ref': reg.registration_ref, 'status': reg.status, 'status_label': reg.get_status_display(),
+        'payment_status': reg.payment_status, 'participants': reg.participants, 'amount': _money(reg.amount),
+        'pay_url': f'{origin}/pay/{link.token}/' if link else '',
+        'can_cancel': reg.status in (EventRegistration.STATUS_PENDING_PAYMENT, EventRegistration.STATUS_WAITLISTED)
+        or (reg.status == EventRegistration.STATUS_REGISTERED and reg.payment_status != EventRegistration.PAYMENT_PAID),
+    }
+
+
+def list_events(user=None, origin=''):
+    events = list(Event.objects.filter(active=True, status='published', end_datetime__gte=timezone.now()).order_by('start_datetime')[:30])
+    config = PlatformSetting.get_solo()
+    mine = {}
+    if user is not None:
+        rows = (EventRegistration.objects.filter(customer=user, event__in=events)
+                .exclude(status=EventRegistration.STATUS_CANCELLED).prefetch_related('payment_links'))
+        mine = {r.event_id: _my_registration(r, origin) for r in rows}
+    data = []
+    for event in events:
+        item = serialize_event(event)
+        item['registration'] = mine.get(event.id)
+        data.append(item)
+    return {
+        'events': data,
         'support': {'phone': config.support_phone, 'whatsapp': config.support_whatsapp, 'email': config.support_email},
     }
+
+
+def register_for_event(user, event_id, participants, origin):
+    """Customer books their own seat. Free events confirm straight away, paid events return a payment link."""
+    from Console.services import events as event_services
+
+    result = event_services.register_customer(user, event_id, user.pk, participants, origin)
+    reg = EventRegistration.objects.get(pk=result['registration']['id'])
+    return {'registration': _my_registration(reg, origin), 'pay_url': result['pay_url']}
+
+
+def cancel_event_registration(user, registration_id):
+    reg = EventRegistration.objects.filter(pk=registration_id, customer=user).first()
+    if not reg or not _my_registration(reg, '')['can_cancel']:
+        raise ServiceError('This registration can no longer be cancelled here. Please contact support.')
+    from Console.services import events as event_services
+
+    event_services.cancel_registration(user, reg.pk, 'Cancelled by customer')
+    return {'cancelled': True}
 
 
 def build_overview(request):
@@ -259,8 +341,11 @@ def build_overview(request):
     location = get_session_location(request)
     categories = [serialize_category(c) for c in ServiceCategory.objects.filter(active=True).order_by('display_order', 'name')]
 
+    approvals = customer_pending_approvals(user)
+    waiting_ids = [a['id'] for a in approvals]
     upcoming = (
         Appointment.objects.filter(customer=user, status__in=UPCOMING_STATUSES, scheduled_date__gte=timezone.localdate())
+        .exclude(id__in=waiting_ids)
         .select_related('vendor', 'service_category').order_by('scheduled_date', 'start_time').first()
     )
     events = Event.objects.filter(active=True, status='published', end_datetime__gte=timezone.now()).order_by('start_datetime')[:8]
@@ -273,6 +358,7 @@ def build_overview(request):
         'vendors': [],
         'services': [],
         'events': [serialize_event(e) for e in events],
+        'needs_approval': approvals,
         'upcoming_appointment': serialize_appointment(upcoming) if upcoming else None,
         'support': {'phone': config.support_phone, 'whatsapp': config.support_whatsapp},
     }

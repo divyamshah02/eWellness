@@ -279,19 +279,28 @@ CONSOLE_SECTIONS = [
     ('appointments', 'Appointments', 'bi-calendar2-check', 'staff-appointments', 'manage_appointments'),
     ('book', 'Book for customer', 'bi-telephone-plus', 'staff-book', 'manage_appointments'),
     ('finance', 'Finance', 'bi-wallet2', 'staff-finance', 'view_finance'),
+    ('events', 'Events', 'bi-calendar-event', 'staff-events', 'manage_events'),
     ('people', 'People', 'bi-people', 'staff-people', 'manage_customers'),
     ('vendors', 'Vendors and tests', 'bi-hospital', 'staff-vendors', 'manage_vendors'),
     ('approvals', 'Approvals', 'bi-patch-check', 'staff-approvals', 'manage_vendors'),
+    ('imports', 'Bulk import', 'bi-file-earmark-spreadsheet', 'staff-imports', ('manage_vendors', 'manage_customers')),
     ('partners', 'Third parties', 'bi-diagram-3', 'staff-partners', 'manage_api_access'),
     ('settings', 'Settings', 'bi-sliders', 'staff-settings', 'manage_settings'),
 ]
 
 
 def console_nav(user, active):
-    """Sidebar of the staff console, limited to what this person may open."""
+    """Sidebar of the staff console, limited to what this person may open. A tuple of permissions means any one is enough."""
     from Console.common import has_permission
+
+    def allowed(perm):
+        if not perm:
+            return True
+        perms = perm if isinstance(perm, tuple) else (perm,)
+        return any(has_permission(user, p) for p in perms)
+
     return [{'key': key, 'label': label, 'icon': icon, 'url': reverse(url), 'active': key == active}
-            for key, label, icon, url, perm in CONSOLE_SECTIONS if not perm or has_permission(user, perm)]
+            for key, label, icon, url, perm in CONSOLE_SECTIONS if allowed(perm)]
 
 
 class StaffPageView(RoleHomeView):
@@ -359,6 +368,18 @@ class StaffPartnersView(StaffPageView):
     template_name = 'pages/console_partners.html'
     page_title = 'Third parties'
     active_nav = 'partners'
+
+
+class StaffEventsView(StaffPageView):
+    template_name = 'pages/console_events.html'
+    page_title = 'Events'
+    active_nav = 'events'
+
+
+class StaffImportsView(StaffPageView):
+    template_name = 'pages/console_imports.html'
+    page_title = 'Bulk import'
+    active_nav = 'imports'
 
 
 class StaffSettingsView(StaffPageView):

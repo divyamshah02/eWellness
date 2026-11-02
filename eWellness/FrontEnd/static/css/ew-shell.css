@@ -114,3 +114,5 @@
   .bottom-nav__item { flex: none; padding: .75rem .25rem; }
   .bottom-nav__item:last-child { margin-top: auto; }
 }
+
+.price-gst { font-size: .75rem; font-weight: 700; color: var(--ew-muted); white-space: nowrap; }

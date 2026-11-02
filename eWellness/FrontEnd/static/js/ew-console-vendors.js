@@ -230,11 +230,9 @@
       { name: 'duration_minutes', label: 'Visit length (minutes)', type: 'number', value: s.duration_minutes || 30 },
       { name: 'fasting_required', label: 'Fasting needed', type: 'checkbox', value: s.fasting_required }, { name: 'home_collection_available', label: 'Home collection', type: 'checkbox', value: s.home_collection_available },
       { heading: 'Pricing' },
-      { name: 'mrp', label: 'MRP', type: 'number', step: '0.01', value: s.mrp }, { name: 'vendor_price', label: 'Vendor price', type: 'number', step: '0.01', required: true, value: s.vendor_price, help: 'What we pay the vendor.' },
-      { name: 'markup_type', label: 'Markup', type: 'select', value: s.markup_type, options: o.markup_types }, { name: 'markup_value', label: 'Markup value', type: 'number', step: '0.01', value: s.markup_value },
-      { name: 'customer_price', label: 'Customer price', type: 'number', step: '0.01', value: s.customer_price, help: 'Leave blank to calculate from vendor price and markup.' },
+      { name: 'mrp', label: 'MRP (customer pays, before GST)', type: 'number', step: '0.01', required: true, value: s.mrp, help: 'GST is added on top. Example: 500 becomes 590 with 18% GST.' },
+      { name: 'vendor_price', label: 'Vendor rate (we pay, before GST)', type: 'number', step: '0.01', required: true, value: s.vendor_price, help: 'The vendor also charges GST on top if GST registered. Example: 350 becomes 413 with 18% GST.' },
       { name: 'gst_percent', label: 'GST %', type: 'number', step: '0.01', value: s.gst_percent === undefined ? o.default_gst : s.gst_percent },
-      { name: 'price_includes_gst', label: 'Prices include GST', type: 'checkbox', value: s.price_includes_gst === undefined ? true : s.price_includes_gst },
       { name: 'description', label: 'Description', type: 'textarea', full: true, value: s.description },
       { name: 'preparation_instructions', label: 'Preparation', type: 'textarea', full: true, value: s.preparation_instructions },
       { name: 'is_featured', label: 'Feature on home', type: 'checkbox', value: s.is_featured }
@@ -246,7 +244,6 @@
   function testForm(s, vendorId) {
     const creating = !s;
     C.formModal(creating ? 'Add test' : 'Edit ' + s.name, testSpecs(s, vendorId), function (v) {
-      if (v.customer_price === '') delete v.customer_price;
       ['report_tat_hours', 'service_category_id', 'test_category_id'].forEach(function (k) { if (v[k] === '') delete v[k]; });
       return creating ? C.post(api, 'service-create', v) : C.post(api, 'service-update', v, { service_id: s.id });
     }, { size: 'modal-xl', cta: creating ? 'Add test' : 'Save changes', onDone: function () { EW.toast(creating ? 'Test added and live' : 'Saved'); load(); } });
@@ -259,8 +256,11 @@
     const s = res.data;
     let h = C.dl([
       ['Test', s.name], ['Code', s.code], ['Vendor', s.vendor], ['Kind', s.type_label], ['Service', s.category], ['Approval', C.badge(s.status, s.status_label), true],
-      ['Listed', C.yn(s.active)], ['Added via', s.source_label], ['MRP', C.money2(s.mrp)], ['Vendor price', C.money2(s.vendor_price)], ['Customer price', C.money2(s.customer_price)],
-      ['Markup', s.markup_type + ' ' + s.markup_value], ['GST', s.gst_percent + '%' + (s.price_includes_gst ? ' (included)' : ' (extra)')],
+      ['Listed', C.yn(s.active)], ['Added via', s.source_label], ['MRP (customer pays, before GST)', C.money2(s.mrp)], ['Vendor rate (we pay, before GST)', C.money2(s.vendor_price)],
+      ['GST rate', s.gst_percent + '% on top of both prices'],
+      ['Customer pays', C.money2(s.pricing.customer_total) + ' (' + C.money2(s.pricing.customer_base) + ' + ' + C.money2(s.pricing.customer_gst) + ' GST)'],
+      ['Vendor payable', C.money2(s.pricing.vendor_payable) + (s.pricing.vendor_gst_registered ? ' (' + C.money2(s.pricing.vendor_rate) + ' + ' + C.money2(s.pricing.vendor_gst) + ' GST)' : ' (vendor not GST registered, no GST)')],
+      ['Platform share', C.money2(s.pricing.platform_share)], ['Net GST', C.money2(s.pricing.net_gst)],
       ['Sample', s.sample_type], ['Report in', s.report_tat_hours ? s.report_tat_hours + ' hours' : '-'], ['Fasting', C.yn(s.fasting_required)], ['Home collection', C.yn(s.home_collection_available)],
     ]);
     if (s.description) h += '<p class="mt-3">' + esc(s.description) + '</p>';
@@ -306,6 +306,7 @@
     switchTab(url.get('tab') || 'vendors');
     if (url.get('new')) vendorForm();
     if (url.get('vendor')) openVendor(url.get('vendor'));
+    if (url.get('test')) openTest(url.get('test'));
   }
   init();
 })();

@@ -7,8 +7,8 @@
   const esc = EW.esc;
   const state = { tab: 'batches', page: 1 };
 
-  const CHANNELS = [{ value: 'vendor_api', label: 'Vendor API' }, { value: 'partner_api', label: 'Third party API' }, { value: 'portal', label: 'Vendor portal' }];
-  const BATCH_STATUS = [{ value: 'pending', label: 'Waiting' }, { value: 'approved', label: 'Approved' }, { value: 'rejected', label: 'Rejected' }, { value: 'partial', label: 'Partly reviewed' }];
+  const CHANNELS = [{ value: 'vendor_api', label: 'Vendor API' }, { value: 'partner_api', label: 'Third party API' }, { value: 'vendor_portal', label: 'Vendor portal' }, { value: 'staff_upload', label: 'Staff bulk upload' }];
+  const BATCH_STATUS = [{ value: 'pending_review', label: 'Waiting' }, { value: 'approved', label: 'Approved' }, { value: 'auto_approved', label: 'Auto approved' }, { value: 'rejected', label: 'Rejected' }, { value: 'partially_approved', label: 'Partly reviewed' }, { value: 'failed', label: 'Failed' }];
 
   async function counts() {
     const r = await C.get(api, 'summary');
@@ -43,7 +43,7 @@
     const bulk = state.tab !== 'batches' && d.rows.length;
     document.getElementById('actions').innerHTML = bulk ?
       '<button type="button" class="c-btn c-btn--green" data-bulk="1">Approve selected</button><button type="button" class="c-btn c-btn--red" data-bulk="0">Reject selected</button>' : '';
-    const pick = { label: '<input type="checkbox" class="form-check-input" id="sel-all" aria-label="Select all">', render: function (r) { return '<input type="checkbox" class="form-check-input pick" value="' + r.id + '" aria-label="Select">'; } };
+    const pick = { label: 'Select', headHtml: '<input type="checkbox" class="form-check-input" id="sel-all" aria-label="Select all">', render: function (r) { return '<input type="checkbox" class="form-check-input pick" value="' + r.id + '" aria-label="Select">'; } };
     let cols;
     if (state.tab === 'batches') {
       cols = [
@@ -100,7 +100,7 @@
       { label: 'Requested edit', render: function (r) { const pc = r.pending_changes || {}; const k = Object.keys(pc); return k.length ? k.map(function (x) { return esc(x.replace(/_/g, ' ')) + ': <b>' + esc(pc[x]) + '</b>'; }).join('<br>') : '-'; } },
       { label: 'State', render: function (r) { return C.badge(r.status) + (r.has_pending ? '<span class="sub">Edit waiting</span>' : ''); } },
     ], b.items, { empty: 'No records.' });
-    if (b.status === 'pending' || b.status === 'partial') {
+    if (b.status === 'pending_review' || b.status === 'partially_approved') {
       h += '<div class="d-flex gap-2 mt-3"><button type="button" class="c-btn c-btn--green" id="b-ok">Approve everything in this batch</button><button type="button" class="c-btn c-btn--red" id="b-no">Reject</button></div>';
     }
     m.setBody(h);
@@ -127,8 +127,8 @@
     const tr = e.target.closest('tr[data-row]');
     if (!tr || e.target.closest('input')) return;
     if (state.tab === 'batches') openBatch(tr.dataset.row);
-    else if (state.tab === 'tests') window.location = root.dataset.vendorsUrl || (location.pathname.replace('approvals', 'vendors') + '?tab=tests&q=' + encodeURIComponent(tr.children[1].querySelector('b').textContent));
-    else window.location = location.pathname.replace('approvals', 'vendors') + '?vendor=' + tr.dataset.row;
+    else if (state.tab === 'tests') window.location = root.dataset.vendorsUrl + '?tab=tests&test=' + tr.dataset.row;
+    else window.location = root.dataset.vendorsUrl + '?vendor=' + tr.dataset.row;
   });
   document.getElementById('actions').addEventListener('click', function (e) {
     const b = e.target.closest('[data-bulk]');
@@ -145,4 +145,6 @@
   C.bindFilters(form, function () { state.page = 1; load(); });
   counts();
   load();
+  const batchParam = new URLSearchParams(location.search).get('batch');
+  if (batchParam) openBatch(batchParam);
 })();

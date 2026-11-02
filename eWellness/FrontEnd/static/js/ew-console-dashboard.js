@@ -18,7 +18,33 @@
     return '<p class="c-kpi-label">' + esc(title) + '</p>' + C.kpis(items);
   }
 
+  const QUEUE_ICONS = { test: 'bi-clipboard2-pulse', vendor: 'bi-buildings', batch: 'bi-cloud-arrow-up' };
+
+  function queueLink(item) {
+    if (item.kind === 'test') return root.dataset.vendorsUrl + '?tab=tests&test=' + item.id;
+    if (item.kind === 'vendor') return root.dataset.vendorsUrl + '?vendor=' + item.id;
+    return root.dataset.approvalsUrl + '?batch=' + item.id;
+  }
+
+  function renderApprovals(q) {
+    const card = document.getElementById('approvals-card');
+    if (!q) { card.hidden = true; return; }
+    card.hidden = false;
+    document.getElementById('approvals-count').textContent = q.total || '';
+    const box = document.getElementById('approvals');
+    if (!q.items.length) { box.innerHTML = C.empty('Nothing is waiting for approval.', 'bi-patch-check'); return; }
+    box.innerHTML = q.items.map(function (i) {
+      return '<a class="c-queue__row" href="' + esc(queueLink(i)) + '">' +
+        '<span class="c-queue__icon" aria-hidden="true"><i class="bi ' + QUEUE_ICONS[i.kind] + '"></i></span>' +
+        '<span class="c-queue__main"><b>' + esc(i.title) + '</b><small>' + esc(i.subtitle) + '</small>' + (i.detail ? '<em>' + esc(i.detail) + '</em>' : '') + '</span>' +
+        '<span class="c-queue__tag">' + esc(i.tag) + '</span>' +
+        '<span class="c-queue__when">' + esc(C.dateTime(i.at)) + '</span>' +
+        '<i class="bi bi-chevron-right c-queue__go" aria-hidden="true"></i></a>';
+    }).join('') + (q.total > q.items.length ? '<a class="c-queue__more" href="' + esc(root.dataset.approvalsUrl) + '">and ' + (q.total - q.items.length) + ' more in Approvals</a>' : '');
+  }
+
   function render(d) {
+    renderApprovals(d.approvals);
     const k = d.kpis;
     const ops = [
       { label: 'Bookings', value: k.bookings, icon: 'bi-calendar2-check', href: root.dataset.appointmentsUrl },

@@ -1,4 +1,6 @@
 """Everything a vendor or third party uploads waits here until staff approve it."""
+from decimal import Decimal, InvalidOperation
+
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
@@ -16,6 +18,66 @@ def summary():
         'vendors': Vendor.objects.filter(approval_status=Vendor.APPROVAL_PENDING).count(),
         'batches': DataSyncBatch.objects.filter(status=DataSyncBatch.STATUS_PENDING).count(),
     }
+
+
+PRICE_LABELS = {'mrp': 'MRP', 'vendor_price': 'vendor rate'}
+
+
+def _short(value, size=40):
+    try:
+        text = format(Decimal(str(value)).normalize(), 'f')
+    except InvalidOperation:
+        text = str(value)
+    return text if len(text) <= size else text[:size - 1] + '...'
+
+
+def _test_entry(s):
+    is_new = s.status == VendorService.STATUS_PENDING
+    if is_new:
+        detail = f"MRP {_short(s.mrp)} and vendor rate {_short(s.vendor_price)}, before GST"
+    else:
+        changes = [f"{PRICE_LABELS.get(k, k.replace('_', ' '))}: {_short(getattr(s, k, ''))} to {_short(v)}"
+                   for k, v in s.pending_changes.items() if k != 'customer_price']
+        detail = '; '.join(changes)
+    return {
+        'kind': 'test', 'id': s.id, 'title': s.name, 'subtitle': s.vendor.name,
+        'tag': 'New test' if is_new else 'Edit to a live test', 'detail': detail,
+        'at': s.pending_changes_at or s.updated_at,
+    }
+
+
+def _vendor_entry(v):
+    where = ', '.join(p for p in (v.get_category_display(), v.city) if p)
+    return {
+        'kind': 'vendor', 'id': v.id, 'title': v.name, 'subtitle': where, 'tag': 'New vendor',
+        'detail': f"Sent via {v.get_source_display()}" + (f" ({v.partner_name})" if v.partner_name else ''),
+        'at': v.created_at,
+    }
+
+
+def _batch_entry(b):
+    source = (b.token.partner_name or b.token.name) if b.token else common.person_name(b.submitted_by)
+    waiting = b.pending_count or b.total_records
+    return {
+        'kind': 'batch', 'id': b.id, 'title': b.batch_ref, 'subtitle': source or b.get_channel_display(),
+        'tag': 'Upload batch', 'detail': f"{waiting} record(s) waiting, {b.get_data_type_display().lower()}",
+        'at': b.created_at,
+    }
+
+
+def pending_queue(limit=10):
+    """Newest first mix of everything waiting for a decision, shown on the dashboard."""
+    tests = (VendorService.objects.filter(Q(status=VendorService.STATUS_PENDING) | ~Q(pending_changes={}))
+             .select_related('vendor').order_by('-updated_at')[:limit])
+    new_vendors = Vendor.objects.filter(approval_status=Vendor.APPROVAL_PENDING).order_by('-created_at')[:limit]
+    batches = (DataSyncBatch.objects.filter(status=DataSyncBatch.STATUS_PENDING)
+               .select_related('token', 'submitted_by').order_by('-created_at')[:limit])
+    entries = [_test_entry(s) for s in tests] + [_vendor_entry(v) for v in new_vendors] + [_batch_entry(b) for b in batches]
+    entries.sort(key=lambda e: e['at'], reverse=True)
+    counts = summary()
+    for entry in entries:
+        entry['at'] = common.iso(entry['at'])
+    return {'total': sum(counts.values()), 'counts': counts, 'items': entries[:limit]}
 
 
 def _batch_row(b):

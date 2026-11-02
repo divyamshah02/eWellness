@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from rest_framework import serializers
 
 from Catalog.models import VendorService
@@ -21,6 +23,11 @@ class VisitSerializer(AppointmentRefSerializer):
 class VendorRescheduleSerializer(AppointmentRefSerializer):
     date = serializers.DateField()
     time = serializers.TimeField(input_formats=['%H:%M', '%H:%M:%S'])
+    reason = serializers.CharField(required=False, allow_blank=True, max_length=240, default='')
+
+
+class RescheduleAnswerSerializer(AppointmentRefSerializer):
+    accept = serializers.BooleanField()
     reason = serializers.CharField(required=False, allow_blank=True, max_length=240, default='')
 
 
@@ -54,7 +61,7 @@ class ServiceSerializer(serializers.Serializer):
     home_collection_available = serializers.BooleanField(required=False, default=False)
     report_tat_hours = serializers.IntegerField(required=False, allow_null=True, min_value=0, max_value=2000, default=None)
     duration_minutes = serializers.IntegerField(required=False, min_value=5, max_value=480, default=30)
-    mrp = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=0)
+    mrp = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=Decimal('0.01'))
     vendor_price = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=0)
     gst_percent = serializers.DecimalField(max_digits=5, decimal_places=2, min_value=0, max_value=100, default=0)
     price_includes_gst = serializers.BooleanField(required=False, default=False)

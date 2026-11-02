@@ -10,7 +10,8 @@ from django.db import transaction
 from django.utils import timezone
 
 from Appointment.models import Appointment, AppointmentStatusHistory
-from Core.models import ActivityLog, PlatformSetting
+from Core.models import ActivityLog
+from Events.models import EventRegistration
 from utils.exceptions import ServiceError
 
 from .models import Payment, PaymentLink
@@ -34,15 +35,41 @@ def _client():
 
 
 def get_link(token):
-    link = PaymentLink.objects.select_related('customer', 'appointment__vendor', 'appointment__service_category').filter(
+    link = PaymentLink.objects.select_related(
+        'customer', 'appointment__vendor', 'appointment__service_category', 'event_registration__event').filter(
         token=token, active=True).first()
-    if not link or link.purpose != PaymentLink.PURPOSE_APPOINTMENT or not link.appointment_id:
+    if not link:
+        raise ServiceError('This payment link is not valid.', 404)
+    is_appointment = link.purpose == PaymentLink.PURPOSE_APPOINTMENT and link.appointment_id
+    is_event = link.purpose == PaymentLink.PURPOSE_EVENT and link.event_registration_id
+    if not (is_appointment or is_event):
         raise ServiceError('This payment link is not valid.', 404)
     return link
 
 
+def _event_link_state(link):
+    registration = link.event_registration
+    if link.status == PaymentLink.STATUS_PAID or registration.payment_status == EventRegistration.PAYMENT_PAID:
+        return 'paid'
+    if link.status == PaymentLink.STATUS_CANCELLED or registration.status == EventRegistration.STATUS_CANCELLED:
+        return 'cancelled'
+    if link.expires_at <= timezone.now():
+        if link.status == PaymentLink.STATUS_ACTIVE:
+            link.status = PaymentLink.STATUS_EXPIRED
+            link.save(update_fields=['status', 'updated_at'])
+        if registration.status == EventRegistration.STATUS_PENDING_PAYMENT:
+            registration.status = EventRegistration.STATUS_CANCELLED
+            registration.cancelled_at = timezone.now()
+            registration.cancellation_reason = 'Payment window expired'
+            registration.save(update_fields=['status', 'cancelled_at', 'cancellation_reason', 'updated_at'])
+        return 'expired'
+    return 'ready'
+
+
 def link_state(link):
     """One of: ready, paid, expired, cancelled."""
+    if link.purpose == PaymentLink.PURPOSE_EVENT:
+        return _event_link_state(link)
     appointment = link.appointment
     if link.status == PaymentLink.STATUS_PAID or appointment.payment_status == Appointment.PAYMENT_PAID:
         return 'paid'
@@ -76,9 +103,52 @@ def _assert_owner(user, link):
         raise ServiceError('This payment link belongs to a different account.', 403)
 
 
+def _event_summary(link):
+    registration = link.event_registration
+    event = registration.event
+    start = timezone.localtime(event.start_datetime)
+    split = event_money(event, registration.participants)
+    return {
+        'kind': 'event',
+        'state': link_state(link),
+        'reference': registration.registration_ref,
+        'appointment_id': registration.id,
+        'vendor_name': event.title,
+        'category': event.get_event_type_display(),
+        'patient_name': registration.customer.full_name or registration.customer.contact_number,
+        'date_label': start.strftime('%a, %d %b %Y'),
+        'time': start.strftime('%I:%M %p').lstrip('0'),
+        'items': [{'name': f'{event.title} x {registration.participants}', 'price': float(split['base'])}],
+        'subtotal': float(split['base']),
+        'gst': float(split['gst']),
+        'total': float(link.amount),
+        'expires_at': link.expires_at.isoformat(),
+        'seconds_left': max(int((link.expires_at - timezone.now()).total_seconds()), 0),
+        'test_mode': not gateway_configured(),
+    }
+
+
+def event_money(event, participants):
+    """Splits what the customer pays into base and GST. Returned numbers always add up to the total."""
+    total = (event.payable_amount * participants).quantize(Decimal('0.01'))
+    rate = Decimal(event.gst_percent or 0)
+    base = (total * 100 / (100 + rate)).quantize(Decimal('0.01')) if rate else total
+    return {'total': total, 'base': base, 'gst': total - base}
+
+
+def success_redirect(confirmed):
+    """Where the customer lands after paying: the appointment page or the events page."""
+    if isinstance(confirmed, EventRegistration):
+        return f'/customer/events/?paid={confirmed.registration_ref}'
+    return f'/customer/appointment/{confirmed.id}/?paid=1'
+
+
 def payment_summary(link):
+    if link.purpose == PaymentLink.PURPOSE_EVENT:
+        return _event_summary(link)
     appointment = link.appointment
     return {
+        'kind': 'appointment',
         'state': link_state(link),
         'reference': appointment.reference_number,
         'appointment_id': appointment.id,
@@ -106,9 +176,12 @@ def create_order(user, token):
 
     amount = Decimal(link.amount)
     payment = link.payments.filter(status=Payment.STATUS_CREATED, amount=amount).first()
+    is_event = link.purpose == PaymentLink.PURPOSE_EVENT
+    reference = link.event_registration.registration_ref if is_event else link.appointment.reference_number
     if payment is None:
         payment = Payment.objects.create(
-            customer=user, appointment=link.appointment, payment_link=link, amount=amount,
+            customer=user, purpose=link.purpose, appointment=link.appointment if not is_event else None,
+            event_registration=link.event_registration if is_event else None, payment_link=link, amount=amount,
             gateway='razorpay' if gateway_configured() else 'test')
 
     if not gateway_configured():
@@ -120,7 +193,7 @@ def create_order(user, token):
         try:
             order = _client().order.create({
                 'amount': int(amount * 100), 'currency': 'INR', 'receipt': payment.payment_ref[:40],
-                'notes': {'appointment': link.appointment.reference_number},
+                'notes': {link.purpose: reference},
             })
         except Exception as exc:
             logger.error('Razorpay order failed: %s', exc, exc_info=True)
@@ -130,17 +203,45 @@ def create_order(user, token):
     return {
         'mode': 'razorpay', 'key': settings.RAZORPAY_KEY_ID, 'order_id': payment.razorpay_order_id,
         'amount_paise': int(amount * 100), 'payment_ref': payment.payment_ref,
-        'name': 'E-Wellness', 'description': f'Appointment {link.appointment.reference_number}',
+        'name': 'E-Wellness', 'description': f"{'Event registration' if is_event else 'Appointment'} {reference}",
         'prefill': {'name': user.full_name or '', 'contact': user.contact_number},
     }
 
 
+def _confirm_event(payment, link, payment_id='', signature='', method=''):
+    registration = EventRegistration.objects.select_for_update().select_related('event').get(pk=link.event_registration_id)
+    if payment.status == Payment.STATUS_SUCCESS:
+        return registration
+    now = timezone.now()
+    payment.status = Payment.STATUS_SUCCESS
+    payment.razorpay_payment_id = payment_id or payment.razorpay_payment_id
+    payment.razorpay_signature = signature
+    payment.method = method or payment.method
+    payment.paid_at = now
+    payment.save()
+
+    link.status = PaymentLink.STATUS_PAID
+    link.paid_at = now
+    link.save(update_fields=['status', 'paid_at', 'updated_at'])
+
+    registration.status = EventRegistration.STATUS_REGISTERED
+    registration.payment_status = EventRegistration.PAYMENT_PAID
+    registration.amount = payment.amount
+    registration.save(update_fields=['status', 'payment_status', 'amount', 'updated_at'])
+    ActivityLog.objects.create(
+        user=payment.customer, role=payment.customer.role, action='event_payment_success', entity_type='Payment',
+        entity_id=str(payment.pk), description=f'{payment.payment_ref} paid for {registration.registration_ref}')
+    notification_services.event_registered(registration)
+    return registration
+
+
 def _confirm(payment, link, payment_id='', signature='', method=''):
+    if link.purpose == PaymentLink.PURPOSE_EVENT:
+        return _confirm_event(payment, link, payment_id, signature, method)
     appointment = Appointment.objects.select_for_update().get(pk=link.appointment_id)
     if payment.status == Payment.STATUS_SUCCESS:
         return appointment
 
-    config = PlatformSetting.get_solo()
     now = timezone.now()
     payment.status = Payment.STATUS_SUCCESS
     payment.razorpay_payment_id = payment_id or payment.razorpay_payment_id
@@ -158,11 +259,7 @@ def _confirm(payment, link, payment_id='', signature='', method=''):
     appointment.payment_status = Appointment.PAYMENT_PAID
     appointment.paid_at = now
     appointment.slot_hold_expires_at = None
-    if config.require_vendor_acceptance:
-        appointment.status = Appointment.STATUS_AWAITING_VENDOR
-    else:
-        appointment.status = Appointment.STATUS_CONFIRMED
-        appointment.confirmed_at = now
+    appointment.status = Appointment.STATUS_AWAITING_VENDOR
     appointment.save()
     AppointmentStatusHistory.objects.create(
         appointment=appointment, from_status=previous, to_status=appointment.status, changed_by=payment.customer,
@@ -182,7 +279,7 @@ def verify_payment(user, token, order_id, payment_id, signature):
     if not payment:
         raise ServiceError('Payment record not found.', 404)
     if payment.status == Payment.STATUS_SUCCESS:
-        return link.appointment
+        return link.event_registration if link.purpose == PaymentLink.PURPOSE_EVENT else link.appointment
     try:
         _client().utility.verify_payment_signature({
             'razorpay_order_id': order_id, 'razorpay_payment_id': payment_id, 'razorpay_signature': signature})

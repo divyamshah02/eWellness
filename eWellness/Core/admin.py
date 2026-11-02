@@ -27,7 +27,7 @@ class PlatformSettingAdmin(admin.ModelAdmin):
         ('Vendor data approval', {'fields': ('auto_approve_vendor_data', 'auto_approve_partner_vendors')}),
         ('Appointments', {'fields': (
             'require_vendor_acceptance', 'allow_multiple_services_per_appointment',
-            'allow_customer_reschedule', 'allow_vendor_reschedule',
+            'allow_customer_reschedule', 'customer_reschedule_needs_vendor_approval', 'allow_vendor_reschedule',
             'vendor_reschedule_needs_customer_confirmation', 'reschedule_cutoff_hours',
             'max_reschedules_per_appointment', 'slot_hold_minutes')}),
         ('Cancellation and refunds', {'fields': (

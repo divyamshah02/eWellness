@@ -38,6 +38,32 @@ a.v-card:hover { color: var(--ew-ink); box-shadow: var(--ew-shadow); }
 .v-card__cta { color: var(--ew-red); font-weight: 800; font-size: .875rem; }
 .v-card__side { text-align: right; display: flex; flex-direction: column; gap: .3rem; align-items: flex-end; font-weight: 800; color: var(--ew-navy); }
 
+/* Appointment card: title, then time, then patient, then reference, with status and amount on their own footer row.
+   The footer is what stops a long status badge from squeezing the title into one letter per line. */
+.v-appt { display: flex; flex-direction: column; gap: .8rem; padding: 1rem; background: var(--ew-surface); border-radius: var(--ew-radius); box-shadow: 0 1px 0 var(--ew-line); color: var(--ew-ink); }
+a.v-appt:hover { color: var(--ew-ink); box-shadow: var(--ew-shadow); }
+.v-appt.is-urgent { box-shadow: inset 0 0 0 2px #f4c97a; }
+.v-appt__main { display: flex; gap: .85rem; align-items: flex-start; }
+.v-appt__date { flex: none; width: 52px; text-align: center; background: var(--ew-navy-50); border-radius: 14px; padding: .4rem 0; color: var(--ew-navy); }
+.v-appt__date b { display: block; font-size: 1.25rem; line-height: 1.1; }
+.v-appt__date small { font-weight: 800; text-transform: uppercase; font-size: .6875rem; letter-spacing: .06em; }
+.v-appt__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .2rem; }
+.v-appt__title { font-size: 1.0625rem; font-weight: 800; line-height: 1.3; color: var(--ew-ink); overflow-wrap: break-word; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.v-appt__when { font-size: .9375rem; font-weight: 700; color: var(--ew-navy); }
+.v-appt__who { font-size: .875rem; font-weight: 600; color: var(--ew-ink); }
+.v-appt__ref { font-size: .75rem; font-weight: 600; color: var(--ew-muted); letter-spacing: .02em; overflow-wrap: anywhere; }
+.v-appt__change { display: flex; flex-direction: column; gap: .15rem; margin-top: .35rem; padding: .6rem .75rem; border-radius: 12px; background: #fff7e6; font-size: .8125rem; font-weight: 600; color: #6b4600; }
+.v-appt__change s { color: #9a7a3f; }
+.v-appt__change b { color: #6b4600; font-weight: 800; }
+.v-appt__foot { display: flex; align-items: center; justify-content: space-between; gap: .6rem; flex-wrap: wrap; padding-top: .75rem; border-top: 1px solid var(--ew-line); }
+.v-appt__foot-left { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; min-width: 0; }
+.v-appt__cta { display: flex; align-items: center; justify-content: center; gap: .5rem; min-height: 44px; padding: .55rem 1rem; border-radius: 14px; background: var(--ew-navy); color: #fff; font-weight: 800; font-size: .9375rem; transition: background .15s ease; }
+a.v-appt:hover .v-appt__cta { background: #0b1680; color: #fff; }
+.v-appt__cta i { transition: transform .15s ease; }
+a.v-appt:hover .v-appt__cta i { transform: translateX(3px); }
+@media (prefers-reduced-motion: reduce) { .v-appt__cta i, .v-appt__cta { transition: none; } a.v-appt:hover .v-appt__cta i { transform: none; } }
+.v-appt__amount { font-size: 1.0625rem; font-weight: 800; color: var(--ew-navy); font-variant-numeric: tabular-nums; }
+
 .v-filters { display: grid; grid-template-columns: 1fr; gap: .6rem; margin: .5rem 0 1rem; }
 .v-input, .v-filters input, .v-filters select, .v-field input, .v-field select, .v-field textarea {
   width: 100%; min-height: 48px; padding: .6rem .9rem; border: 1.5px solid var(--ew-line); border-radius: 14px; background: var(--ew-surface); color: var(--ew-ink); font-weight: 600; font: inherit;
@@ -110,7 +136,28 @@ a.v-card:hover { color: var(--ew-ink); box-shadow: var(--ew-shadow); }
 .v-modal .modal-header, .v-modal .modal-footer { border-color: var(--ew-line); }
 .v-modal .modal-footer .btn { flex: 1; }
 
-.v-tabs-scroll { margin-top: 0; }
+.v-tabs-scroll { margin-top: 0; padding-bottom: .2rem; }
+.v-tabs-scroll .filter-chip { flex: none; white-space: nowrap; }
+.v-tabs-track { position: relative; height: 5px; margin: 0 0 .6rem; border-radius: 999px; background: var(--ew-line); overflow: hidden; }
+.v-tabs-thumb { position: absolute; top: 0; bottom: 0; left: 0; width: 100%; border-radius: 999px; background: var(--ew-navy); }
+.v-tabs-hint { display: flex; align-items: center; justify-content: flex-end; gap: .25rem; margin: 0 0 .5rem; font-size: .75rem; font-weight: 700; color: var(--ew-muted); }
+.v-tabs-hint i { animation: v-nudge 1.4s ease-in-out infinite; }
+.v-tabs-hint[hidden], .v-tabs-track[hidden] { display: none; }
+@keyframes v-nudge { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(4px); } }
+@media (prefers-reduced-motion: reduce) { .v-tabs-hint i { animation: none; } }
+
+.v-timeline { list-style: none; margin: 0; padding: 0; }
+.v-tl { position: relative; display: flex; gap: .85rem; padding: 0 0 1.15rem; }
+.v-tl:last-child { padding-bottom: 0; }
+.v-tl::before { content: ''; position: absolute; left: 6px; top: 16px; bottom: 0; width: 2px; background: var(--ew-line); }
+.v-tl:last-child::before { display: none; }
+.v-tl__dot { flex: none; width: 14px; height: 14px; margin-top: .2rem; border-radius: 50%; background: var(--ew-surface); border: 2px solid var(--ew-line); position: relative; z-index: 1; }
+.v-tl.is-latest .v-tl__dot { background: var(--ew-navy); border-color: var(--ew-navy); box-shadow: 0 0 0 4px var(--ew-navy-50); }
+.v-tl__body { display: flex; flex-direction: column; gap: .15rem; min-width: 0; }
+.v-tl__body strong { font-size: 1.2rem; font-weight: 700; color: var(--ew-muted); line-height: 1.3; text-decoration: underline; }
+.v-tl.is-latest .v-tl__body strong { font-size: 1.2rem; font-weight: 800; color: var(--ew-ink); text-decoration: underline; }
+.v-tl__body p { margin: 0; font-size: .95rem; font-weight: 500; color: var(--ew-ink); line-height: 1.45; overflow-wrap: anywhere; }
+.v-tl__body time { font-size: .8rem; font-weight: 600; color: var(--ew-muted); }
 .v-help { color: var(--ew-muted); font-size: .875rem; font-weight: 600; margin: .35rem 0 0; }
 .v-total-bar { display: flex; justify-content: space-between; align-items: center; padding: .85rem 1rem; border-radius: var(--ew-radius); background: var(--ew-navy-50); font-weight: 800; color: var(--ew-navy); margin-bottom: 1rem; }
 

@@ -1,5 +1,7 @@
+import mimetypes
 from datetime import date as date_cls
 
+from django.http import FileResponse
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny
@@ -92,6 +94,19 @@ class BookingViewSet(viewsets.ViewSet):
     def appointment(self, request):
         appointment = services.get_customer_appointment(request.user, _int_param(request, 'appointment_id'))
         return success_response(services.serialize_appointment_detail(appointment))
+
+    @action(detail=False, methods=['get'], url_path='document')
+    @handle_exceptions
+    @check_authentication('customer')
+    def document(self, request):
+        download = request.query_params.get('download') == '1'
+        document = services.get_customer_document(
+            request.user, _int_param(request, 'appointment_id'), _int_param(request, 'document_id'),
+            download=download, ip=request.META.get('REMOTE_ADDR'))
+        content_type = document.content_type or mimetypes.guess_type(document.original_filename)[0] or 'application/octet-stream'
+        return FileResponse(
+            document.file.open('rb'), content_type=content_type, filename=document.original_filename,
+            as_attachment=download)
 
     @action(detail=False, methods=['post'], url_path='respond-reschedule')
     @handle_exceptions

@@ -166,8 +166,15 @@ class VendorService(BaseModel):
         return vendor_price
 
     def save(self, *args, **kwargs):
-        if not self.customer_price:
+        # MRP is what the customer pays (before GST). The vendor rate is only what we pay the vendor.
+        mrp = Decimal(str(self.mrp or 0))
+        if mrp > 0:
+            self.mrp = self.customer_price = mrp
+        elif not self.customer_price:
             self.customer_price = self.calculate_customer_price()
+        update_fields = kwargs.get('update_fields')
+        if update_fields is not None and 'mrp' in update_fields:
+            kwargs['update_fields'] = set(update_fields) | {'customer_price'}
         super().save(*args, **kwargs)
 
     @property
@@ -178,26 +185,33 @@ class VendorService(BaseModel):
     def has_pending_changes(self):
         return bool(self.pending_changes)
 
+    # Both prices are entered before GST. `price_includes_gst` is kept only for old rows and is no longer used.
+    #   customer pays  customer_price + GST            e.g. 500 + 90 = 590
+    #   vendor gets    vendor_price + GST (if the vendor is GST registered)   e.g. 350 + 63 = 413
     @property
     def base_amount(self):
-        """Amount before GST."""
-        price = Decimal(self.customer_price)
-        if self.price_includes_gst and self.gst_percent:
-            return (price * 100 / (100 + self.gst_percent)).quantize(Decimal('0.01'))
-        return price
+        """What the customer pays before GST (the test price)."""
+        return Decimal(self.customer_price).quantize(Decimal('0.01'))
 
     @property
     def gst_amount(self):
-        if self.price_includes_gst:
-            return (Decimal(self.customer_price) - self.base_amount).quantize(Decimal('0.01'))
-        return (self.base_amount * self.gst_percent / 100).quantize(Decimal('0.01'))
+        return (self.base_amount * Decimal(self.gst_percent or 0) / 100).quantize(Decimal('0.01'))
 
     @property
     def payable_amount(self):
-        """What the customer finally pays."""
-        if self.price_includes_gst:
-            return Decimal(self.customer_price)
+        """What the customer finally pays, GST included."""
         return (self.base_amount + self.gst_amount).quantize(Decimal('0.01'))
+
+    @property
+    def vendor_gst_amount(self):
+        if not self.vendor.gst_registered:
+            return Decimal('0.00')
+        return (Decimal(self.vendor_price) * Decimal(self.gst_percent or 0) / 100).quantize(Decimal('0.01'))
+
+    @property
+    def vendor_payable_amount(self):
+        """What we pay the vendor for one booking of this test, GST included."""
+        return (Decimal(self.vendor_price) + self.vendor_gst_amount).quantize(Decimal('0.01'))
 
     def apply_pending_changes(self, reviewer=None):
         for field, value in self.pending_changes.items():
