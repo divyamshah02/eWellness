@@ -12,6 +12,11 @@ urlpatterns = [
     path('app/', views.AppRedirectView.as_view(), name='app'),
     path('not-accessible/', views.NotAccessibleView.as_view(), name='not-accessible'),
 
+    # Public developer documentation for the vendor / third party push API
+    path('developers/', RedirectView.as_view(pattern_name='api-docs', permanent=False)),
+    path('developers/api/', views.ApiDocsView.as_view(), name='api-docs'),
+    path('developers/api/push_sample_data.py', views.ApiSampleScriptView.as_view(), name='api-docs-script'),
+
     path('customer/home/', views.CustomerHomeView.as_view(), name='customer-home'),
     path('customer/nearby/', views.CustomerNearbyView.as_view(), name='customer-nearby'),
     path('customer/partner/<int:pk>/', views.CustomerPartnerView.as_view(), name='customer-partner'),

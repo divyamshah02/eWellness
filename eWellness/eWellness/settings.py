@@ -173,6 +173,11 @@ REST_FRAMEWORK = {
     ],
 }
 
+# Public push API (/api/v1/). Behind N trusted proxies the client IP is the Nth entry from the right of
+# X-Forwarded-For. Set it to 0 when the app is exposed directly. HTTPS is enforced outside local development.
+EXTERNAL_API_TRUSTED_PROXIES = int(env("EXTERNAL_API_TRUSTED_PROXIES", "1"))
+EXTERNAL_API_REQUIRE_HTTPS = env_bool("EXTERNAL_API_REQUIRE_HTTPS", not DEBUG)
+
 LOGIN_URL = '/login/'
 
 SESSION_COOKIE_AGE = 60 * 60 * 24 * 30

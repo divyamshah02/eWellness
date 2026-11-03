@@ -3,7 +3,7 @@
 
 {% block ccontent %}
 <div id="page" data-api="console-partner-api" data-vendor-api="console-vendor-api" data-vendors-url="{% url 'staff-vendors' %}" data-approvals-url="{% url 'staff-approvals' %}">
-  <div class="c-note">A third party is a company that sends vendors and tests to us through the API. Each one has its own API keys, and the vendors it brings are listed under it.</div>
+  <div class="c-note">A third party is a company that sends vendors and tests to us through the API. Each one has its own API keys, and the vendors it brings are listed under it. <a href="{% url 'api-docs' %}" target="_blank" rel="noopener">Open the API documentation</a> to share with them.</div>
   <div id="counts"></div>
   <form class="c-filters" id="filters" role="search"></form>
   <section class="c-card">

@@ -14,6 +14,9 @@ urlpatterns = [
     path('', include('Payment.urls')),
     path('', include('Console.urls')),
 
+    # Public push API for vendors and third parties (key authenticated, documented at /developers/api/)
+    path('api/v1/', include('DataSync.urls')),
+
     # Pages
     path('', include('FrontEnd.urls')),
 ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

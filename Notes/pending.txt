@@ -12,3 +12,17 @@ XX - Have to create a vendor appointment approval flow so once appointment is bo
 XX - need to update the UI/UX check the attached screenshots of the vendor side screens 
 
 
+
+- Appointment detail page: 
+    - header needs update UI/UX
+    - Hide the prescription reports and files section till the visit is marked visited
+    - Actions on top than visits than patient than tests
+    - Patient info to be on top of test details
+Vendor side
+- vendor profile:
+    - issue in responsiveness check it
+    - increase the font size of heads
+    - See instead of showing all the data in form give card system and an edit option when clikced a modal should open to update the data in form liek that for every section and if nothing is filled in a section than show a proepr Ui that incomplete or something 
+    - working hours section should be in a modal and also use accordian for days.. it would be easy for user to update stuff
+    - same goes for block this time a CTA type button and than open the modal 
+

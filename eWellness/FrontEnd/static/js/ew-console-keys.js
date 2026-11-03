@@ -7,7 +7,8 @@
       C.dl([['Name', key.name], ['Kind', key.kind === 'partner' ? 'Third party: ' + key.partner_name : 'Vendor: ' + key.vendor], ['Scopes', (key.scopes || []).join(', ')]]) +
       '<label class="mt-3">API key</label><div class="input-group"><input class="form-control font-monospace" id="raw-key" readonly value="' + esc(key.raw_token) + '">' +
       '<button type="button" class="c-btn" id="copy-key"><i class="bi bi-clipboard"></i> Copy</button></div>' +
-      '<p class="small text-muted mt-3 mb-0">Send it in the <code>Authorization: Bearer &lt;key&gt;</code> header. Everything uploaded with it waits in <b>Approvals</b> before going live, unless auto approval is switched on.</p>', { size: 'modal-md' });
+      '<p class="small text-muted mt-3 mb-2">Send it in the <code>Authorization: Bearer &lt;key&gt;</code> header. Everything uploaded with it waits in <b>Approvals</b> before going live, unless auto approval is switched on.</p>' +
+      '<p class="small mb-0"><a href="/developers/api/" target="_blank" rel="noopener"><i class="bi bi-book"></i> Share the API documentation</a> and sample script with whoever will use this key.</p>', { size: 'modal-md' });
     m.el.querySelector('#copy-key').addEventListener('click', function () {
       const input = m.el.querySelector('#raw-key');
       input.select();

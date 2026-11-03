@@ -1,4 +1,6 @@
+from django.conf import settings
 from django.contrib.auth import logout
+from django.http import FileResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils.decorators import method_decorator
@@ -7,6 +9,7 @@ from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.generic import TemplateView
 
 from Core.models import PlatformSetting
+from DataSync import docs as api_docs
 from Payment import services as payment_services
 from UserDetail import services as user_services
 from utils.exceptions import ServiceError
@@ -386,6 +389,25 @@ class StaffSettingsView(StaffPageView):
     template_name = 'pages/console_settings.html'
     page_title = 'Settings'
     active_nav = 'settings'
+
+
+class ApiDocsView(TemplateView):
+    """Public developer documentation for the vendor and third party push API."""
+    template_name = 'pages/api_docs.html'
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context.update(api_docs.build_context(self.request.build_absolute_uri('/')))
+        return context
+
+
+class ApiSampleScriptView(View):
+    """The standalone sample data script, served as a download."""
+
+    def get(self, request):
+        path = settings.BASE_DIR / 'scripts' / 'push_sample_data.py'
+        return FileResponse(open(path, 'rb'), as_attachment=True, filename='push_sample_data.py',
+                            content_type='text/x-python; charset=utf-8')
 
 
 def handler403(request, exception=None):

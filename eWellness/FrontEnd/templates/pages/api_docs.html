@@ -1,0 +1,212 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}API documentation | E-Wellness{% endblock %}
+{% block meta_description %}Push vendors and tests to E-Wellness with a secure, key authenticated REST API. Endpoints, fields, errors and code examples in curl and Python.{% endblock %}
+{% block extra_css %}<link href="{% static 'css/ew-api-docs.css' %}" rel="stylesheet">{% endblock %}
+{% block body_class %}ad-body{% endblock %}
+
+{% block body %}
+<header class="ad-top">
+  <a class="ad-brand" href="#overview">
+    <img src="{% static 'img/logo.png' %}" alt="" width="34" height="34">
+    <span>E-Wellness <b>API</b></span>
+    <em>{{ version }}</em>
+  </a>
+  <div class="ad-top__right">
+    <span class="ad-base" title="Base URL"><i class="bi bi-link-45deg" aria-hidden="true"></i> <code>{{ base_url }}</code></span>
+    <a class="ad-btn" href="{% url 'api-docs-script' %}" download><i class="bi bi-download" aria-hidden="true"></i> Sample script</a>
+  </div>
+</header>
+
+<div class="ad-layout">
+  <nav class="ad-nav" aria-label="Contents">
+    <details class="ad-nav__box" open>
+      <summary>Contents</summary>
+      <p class="ad-nav__group">Getting started</p>
+      <a href="#overview">Overview</a>
+      <a href="#quickstart">Quick start</a>
+      <a href="#authentication">Authentication</a>
+      <a href="#requests">Requests and responses</a>
+      <a href="#approval">Approval workflow</a>
+      <a href="#pricing">Pricing rules</a>
+      <p class="ad-nav__group">Endpoints</p>
+      {% for ep in endpoints %}
+        <a href="#{{ ep.id }}"><span class="ad-method ad-method--{{ ep.method|lower }} ad-method--sm">{{ ep.method }}</span> {{ ep.title }}</a>
+      {% endfor %}
+      <p class="ad-nav__group">Reference</p>
+      <a href="#errors">Errors</a>
+      <a href="#retries">Retries and limits</a>
+      <a href="#security">Security checklist</a>
+      <a href="#script">Sample data script</a>
+    </details>
+  </nav>
+
+  <main class="ad-main">
+    <div class="ad-lang" role="group" aria-label="Code sample language">
+      <span>Code samples</span>
+      <button type="button" data-set-lang="curl" aria-pressed="true">curl</button>
+      <button type="button" data-set-lang="python" aria-pressed="false">Python</button>
+    </div>
+
+    <section id="overview" class="ad-section">
+      <h1>Push vendors and tests to E-Wellness</h1>
+      <p class="ad-lead">A small REST API for companies that supply vendors (third parties) and for vendors that manage their own tests and prices. You send JSON, we validate every field, and E-Wellness staff review new data before it reaches customers.</p>
+      <div class="ad-cards">
+        <div><h3>Third party key</h3><p>For companies that bring vendors. Create and update your vendors, then push each vendor's tests. You only ever see your own vendors.</p></div>
+        <div><h3>Vendor key</h3><p>For a single vendor. Push and update that vendor's own tests and prices. Nothing else is reachable.</p></div>
+        <div><h3>Review before live</h3><p>New vendors, new tests and price changes wait for approval. You can check the status of every upload through the API.</p></div>
+      </div>
+      <p>The API is versioned at <code>/api/v1/</code>. Every path ends with a slash. Requests and responses are JSON over HTTPS.</p>
+    </section>
+
+    <section id="quickstart" class="ad-section">
+      <h2>Quick start</h2>
+      <ol class="ad-steps">
+        <li><b>Get a key.</b> E-Wellness staff issue it from the console and show it once. Store it in a secret manager or environment variable.</li>
+        <li><b>Check it works</b> with the ping call below. It tells you the key type, scopes and whether your uploads need approval.</li>
+        <li><b>Push data.</b> Third parties push vendors first, then each vendor's tests. Vendors push tests directly.</li>
+        <li><b>Track approval</b> with the upload reference returned by every push.</li>
+      </ol>
+      <div class="ad-code" data-lang="curl"><div class="ad-code__bar"><span>curl</span><button class="ad-copy" type="button">Copy</button></div><pre><code>{{ quickstart_curl }}</code></pre></div>
+      <div class="ad-code" data-lang="python"><div class="ad-code__bar"><span>Python</span><button class="ad-copy" type="button">Copy</button></div><pre><code>{{ quickstart_python }}</code></pre></div>
+      <p>Prefer to see real data flow? Download the <a href="#script">sample data script</a>, add your key and base URL, and run it.</p>
+    </section>
+
+    <section id="authentication" class="ad-section">
+      <h2>Authentication</h2>
+      <p>Send your key as a bearer token on every request:</p>
+      <div class="ad-code"><div class="ad-code__bar"><span>Header</span></div><pre><code>Authorization: Bearer ewk_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</code></pre></div>
+      <ul class="ad-list">
+        <li>Keys start with <code>ewk_</code>. They are accepted <b>only</b> in the <code>Authorization</code> header, never in the URL or body.</li>
+        <li>We store only a one way hash of your key. It is shown once when issued and cannot be recovered. If you lose it, we revoke it and issue a new one.</li>
+        <li>A key can have an <b>expiry date</b>, an <b>IP allow-list</b> and its own <b>rate limit</b>. Revoked or expired keys stop working immediately.</li>
+        <li><b>Scopes</b> decide what a key may do: <code>push_vendors</code> (third party keys) and <code>push_services</code> (tests).</li>
+        <li>A wrong, expired or revoked key always returns the same <code>401 invalid_token</code>, so the reason is never revealed.</li>
+      </ul>
+    </section>
+
+    <section id="requests" class="ad-section">
+      <h2>Requests and responses</h2>
+      <p>Send <code>Content-Type: application/json</code>. Bodies are limited to 2 MB. Every response, success or failure, uses the same envelope and carries an <code>X-Request-ID</code> header. Quote the <code>request_id</code> when you contact support.</p>
+      <div class="ad-two">
+        <div class="ad-code"><div class="ad-code__bar"><span>Success</span></div><pre><code>{{ success_example }}</code></pre></div>
+        <div class="ad-code"><div class="ad-code__bar"><span>Failure</span></div><pre><code>{{ error_example }}</code></pre></div>
+      </div>
+      <h3>Good to know</h3>
+      <ul class="ad-list">
+        <li><b>Upserts.</b> Pushes create a record when its <code>external_id</code> is new and update it when known. Re-sending identical data changes nothing, so retries are safe.</li>
+        <li><b>Row by row.</b> Each row in a push is saved on its own. One bad row never blocks the good ones. The response lists the result of every row, with every error found in it.</li>
+        <li><b>Strict validation.</b> Unknown fields are rejected, types are never guessed, and text containing HTML is refused.</li>
+        <li><b>Money</b> is returned as strings with two decimals, for example <code>"500.00"</code>. You may send numbers or strings.</li>
+        <li><b>Pagination.</b> List endpoints take <code>page</code> and <code>page_size</code> (maximum 100) and return a <code>meta</code> object.</li>
+        <li><b>Rate limits.</b> Every response includes <code>X-RateLimit-Limit</code>, <code>X-RateLimit-Remaining</code> and <code>X-RateLimit-Reset</code> (seconds).</li>
+        <li><b>Limits per request.</b> {{ max_vendors }} vendors or {{ max_services }} tests.</li>
+      </ul>
+    </section>
+
+    <section id="approval" class="ad-section">
+      <h2>Approval workflow</h2>
+      <p>Data you push is saved immediately but only goes live for customers after E-Wellness staff approve it (unless your key is set to auto approve, which <code>ping</code> reports).</p>
+      <div class="ad-table-wrap"><table class="ad-table">
+        <thead><tr><th>You push</th><th>What happens</th><th><code>approval</code> in the result</th></tr></thead>
+        <tbody>
+          <tr><td>A new vendor</td><td>Saved as pending. Not visible to customers until approved.</td><td><code>pending_approval</code></td></tr>
+          <tr><td>A new test</td><td>Saved as pending. Goes live when approved, and only if its vendor is approved.</td><td><code>pending_approval</code></td></tr>
+          <tr><td>A change to the name or price of a live test</td><td>Held for approval. The live price does not change until staff approve.</td><td><code>changes_pending_approval</code></td></tr>
+          <tr><td>A change to other test details, or to an approved vendor's contact and address details</td><td>Applied immediately.</td><td><code>live</code></td></tr>
+          <tr><td>A change to an approved vendor's identity or bank fields</td><td>Rejected with <code>locked_field</code>. These can only be set while the vendor is pending. Contact support to change them later.</td><td>(row rejected)</td></tr>
+          <tr><td>A correction to a rejected vendor or test</td><td>Re-submitted for approval. The rejection reason is available from the list endpoints.</td><td><code>pending_approval</code></td></tr>
+        </tbody>
+      </table></div>
+      <p>Upload (batch) status values: <code>pending_review</code>, <code>partially_approved</code>, <code>approved</code>, <code>rejected</code>, <code>auto_approved</code> (nothing needed review) and <code>failed</code> (every row was rejected).</p>
+    </section>
+
+    <section id="pricing" class="ad-section">
+      <h2>Pricing rules</h2>
+      <p>Send both prices <b>before GST</b>. <code>mrp</code> is what the customer pays. <code>vendor_price</code> is what E-Wellness pays the vendor. The vendor price can never be higher than the MRP.</p>
+      <div class="ad-table-wrap"><table class="ad-table ad-table--tight">
+        <thead><tr><th></th><th>Before GST</th><th>GST at 18%</th><th>Total</th></tr></thead>
+        <tbody>
+          <tr><td>Customer pays (<code>mrp</code>)</td><td>500.00</td><td>90.00</td><td><b>590.00</b></td></tr>
+          <tr><td>E-Wellness pays the vendor (<code>vendor_price</code>)</td><td>350.00</td><td>63.00 <small>(only if the vendor is GST registered)</small></td><td><b>413.00</b></td></tr>
+        </tbody>
+      </table></div>
+      <p>Test responses include <code>customer_total_incl_gst</code> and <code>vendor_payable_incl_gst</code> so you can check our calculation.</p>
+    </section>
+
+    <h2 class="ad-endpoints-title">Endpoints</h2>
+    {% for ep in endpoints %}
+      {% include 'pages/_api_docs_endpoint.html' %}
+    {% endfor %}
+
+    <section id="errors" class="ad-section">
+      <h2>Errors</h2>
+      <p>Failures return the HTTP status below and an <code>error.code</code> you can switch on. The <code>message</code> is for humans and may change.</p>
+      <div class="ad-table-wrap"><table class="ad-table">
+        <thead><tr><th>HTTP</th><th>Code</th><th>Meaning</th><th>What to do</th></tr></thead>
+        <tbody>{% for status, code, meaning, action in errors %}
+          <tr><td>{{ status }}</td><td><code>{{ code }}</code></td><td>{{ meaning }}</td><td>{{ action }}</td></tr>
+        {% endfor %}</tbody>
+      </table></div>
+      <h3>Row errors</h3>
+      <p>Inside a push response, each rejected row has an <code>errors</code> array of <code>{field, code, message}</code>. Every problem in the row is listed at once.</p>
+      <div class="ad-table-wrap"><table class="ad-table">
+        <thead><tr><th>Code</th><th>Meaning</th></tr></thead>
+        <tbody>{% for code, meaning in row_errors %}<tr><td><code>{{ code }}</code></td><td>{{ meaning }}</td></tr>{% endfor %}</tbody>
+      </table></div>
+    </section>
+
+    <section id="retries" class="ad-section">
+      <h2>Retries and limits</h2>
+      <ul class="ad-list">
+        <li>Retry <code>429</code> after the <code>Retry-After</code> seconds, and <code>5xx</code> with exponential backoff.</li>
+        <li>Do not retry other <code>4xx</code> errors. Fix the request first.</li>
+        <li>Because pushes are upserts keyed by <code>external_id</code>, re-sending after a timeout never creates duplicates.</li>
+        <li>Repeated failed key attempts from one IP are blocked for a minute.</li>
+      </ul>
+      <div class="ad-code"><div class="ad-code__bar"><span>Python</span><button class="ad-copy" type="button">Copy</button></div><pre><code>{{ retry_snippet }}</code></pre></div>
+    </section>
+
+    <section id="security" class="ad-section">
+      <h2>Security checklist</h2>
+      <div class="ad-two ad-two--top">
+        <div>
+          <h3>On your side</h3>
+          <ul class="ad-list">
+            <li>Keep the key in a secret manager or environment variable. Never commit it, log it, or put it in a URL or browser code.</li>
+            <li>Call the API from your servers only, over HTTPS.</li>
+            <li>Ask us to restrict the key to your server IP addresses.</li>
+            <li>Rotate keys regularly: ask for a new key, switch over, then have the old one revoked.</li>
+            <li>If a key may have leaked, tell us at once and we will revoke it immediately.</li>
+          </ul>
+        </div>
+        <div>
+          <h3>On our side</h3>
+          <ul class="ad-list">
+            <li>Keys are stored as hashes and shown once. Expiry, IP allow-list, scopes and per minute limits are enforced on every call.</li>
+            <li>Each key is isolated to its own vendors. It cannot read or change anyone else's data.</li>
+            <li>Every request is logged with its request id, IP, status and timing. Keys are never logged.</li>
+            <li>Strict input validation, size limits, and review by staff before anything reaches customers.</li>
+            <li>Responses are never cached, and failed key attempts are throttled.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="script" class="ad-section">
+      <h2>Sample data script</h2>
+      <p>A single Python file with no dependencies. Open it, set <code>TOKEN</code> and <code>BASE_URL</code> at the top, and run it. It checks your key, then pushes realistic vendors and tests for testing. With a third party key it pushes vendors first and then their tests. With a vendor key it pushes tests for that vendor. Running it again is safe.</p>
+      <div class="ad-code"><div class="ad-code__bar"><span>Terminal</span><button class="ad-copy" type="button">Copy</button></div><pre><code>python push_sample_data.py
+python push_sample_data.py --dry-run     # show what would be sent
+python push_sample_data.py --only services</code></pre></div>
+      <p><a class="ad-btn" href="{% url 'api-docs-script' %}" download><i class="bi bi-download" aria-hidden="true"></i> Download push_sample_data.py</a></p>
+      <p class="ad-note">The script is for testing. Everything it sends goes through the same approval as real data, so staff can reject it afterwards.</p>
+    </section>
+
+    <footer class="ad-foot">E-Wellness developer API {{ version }}. Need a key, a higher limit or an IP change? Contact your E-Wellness account manager.</footer>
+  </main>
+</div>
+{% endblock %}
+
+{% block extra_js %}<script src="{% static 'js/ew-api-docs.js' %}"></script>{% endblock %}

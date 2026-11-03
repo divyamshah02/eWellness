@@ -77,11 +77,13 @@ class VendorService(BaseModel):
     SOURCE_STAFF = 'staff'
     SOURCE_VENDOR_PORTAL = 'vendor_portal'
     SOURCE_VENDOR_API = 'vendor_api'
+    SOURCE_PARTNER_API = 'partner_api'
     SOURCE_BULK = 'bulk_upload'
     SOURCE_CHOICES = [
         (SOURCE_STAFF, 'Staff'),
         (SOURCE_VENDOR_PORTAL, 'Vendor portal'),
         (SOURCE_VENDOR_API, 'Vendor API'),
+        (SOURCE_PARTNER_API, 'Third party API'),
         (SOURCE_BULK, 'Bulk upload'),
     ]
 

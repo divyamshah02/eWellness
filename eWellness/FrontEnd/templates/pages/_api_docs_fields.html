@@ -1,0 +1,24 @@
+<div class="ad-table-wrap">
+  <table class="ad-table ad-table--fields">
+    <thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead>
+    <tbody>
+      {% for f in fields %}
+        <tr>
+          <td>
+            <code>{{ f.name }}</code>
+            {% if f.required %}<span class="ad-req">required</span>{% endif %}
+            {% if f.locked %}<span class="ad-lock" title="Cannot be changed through the API once the vendor is approved">locked</span>{% endif %}
+          </td>
+          <td>{{ f.type }}</td>
+          <td>
+            {{ f.description }}
+            {% if f.condition %}<span class="ad-meta">{{ f.condition }}</span>{% endif %}
+            {% if f.limits %}<span class="ad-meta">{{ f.limits }}</span>{% endif %}
+            {% if f.default %}<span class="ad-meta">Default: {{ f.default }}</span>{% endif %}
+            {% if f.example != '' %}<span class="ad-meta">Example: <code>{{ f.example }}</code></span>{% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>

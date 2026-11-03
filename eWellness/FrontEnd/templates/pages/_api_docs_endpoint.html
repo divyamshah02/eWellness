@@ -1,0 +1,43 @@
+<section id="{{ ep.id }}" class="ad-section ad-endpoint">
+  <div class="ad-endpoint__line">
+    <span class="ad-method ad-method--{{ ep.method|lower }}">{{ ep.method }}</span>
+    <code class="ad-path">{{ ep.path }}</code>
+  </div>
+  <h3>{{ ep.title }}</h3>
+  <p>{{ ep.summary|safe }}</p>
+  <ul class="ad-chips">
+    <li>{{ ep.key_type }}</li>
+    {% if ep.scope %}<li>Scope <code>{{ ep.scope }}</code></li>{% endif %}
+  </ul>
+
+  {% if ep.query %}
+    <h4>Query parameters</h4>
+    <div class="ad-table-wrap"><table class="ad-table">
+      <thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead>
+      <tbody>{% for q in ep.query %}<tr><td><code>{{ q.name }}</code>{% if q.required %} <span class="ad-req">required</span>{% endif %}</td><td>{{ q.type }}</td><td>{{ q.description }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  {% endif %}
+
+  {% if ep.fields %}
+    <h4>Request body</h4>
+    <p>{{ ep.body_note|safe }}</p>
+    {% include 'pages/_api_docs_fields.html' with fields=ep.fields %}
+  {% endif %}
+
+  <h4>Example request</h4>
+  <div class="ad-code" data-lang="curl"><div class="ad-code__bar"><span>curl</span><button class="ad-copy" type="button">Copy</button></div><pre><code>{{ ep.curl }}</code></pre></div>
+  <div class="ad-code" data-lang="python"><div class="ad-code__bar"><span>Python</span><button class="ad-copy" type="button">Copy</button></div><pre><code>{{ ep.python }}</code></pre></div>
+
+  <h4>Responses</h4>
+  {% for r in ep.responses %}
+    <div class="ad-code ad-code--response">
+      <div class="ad-code__bar"><span><b class="ad-status {% if r.ok %}ad-status--ok{% else %}ad-status--bad{% endif %}">{{ r.status }}</b> {{ r.label }}</span><button class="ad-copy" type="button">Copy</button></div>
+      <pre><code>{{ r.body }}</code></pre>
+    </div>
+  {% endfor %}
+
+  {% if ep.notes %}
+    <h4>Notes</h4>
+    <ul class="ad-list">{% for note in ep.notes %}<li>{{ note|safe }}</li>{% endfor %}</ul>
+  {% endif %}
+</section>
