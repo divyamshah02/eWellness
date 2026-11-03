@@ -93,12 +93,18 @@
           <div class="dev-chip d-none" id="dev-chip"><i class="bi bi-magic"></i>Test mode: OTP filled in for you</div>
 
           <div class="name-field d-none" id="name-wrap">
-            <div class="name-note"><i class="bi bi-stars"></i>Looks like you are new here. Tell us your name to create your account.</div>
+            <div class="name-note"><i class="bi bi-stars"></i>Looks like you are new here. Tell us your name and email to create your account.</div>
             <label class="ew-label" for="name-input">Full name</label>
             <div class="ew-field">
               <i class="bi bi-person-fill"></i>
-              <input id="name-input" name="name" type="text" autocomplete="name" maxlength="150" placeholder="Your full name">
+              <input id="name-input" name="name" type="text" autocomplete="name" maxlength="150" placeholder="Your full name" required>
             </div>
+            <label class="ew-label mt-3" for="email-input">Email address</label>
+            <div class="ew-field">
+              <i class="bi bi-envelope-fill"></i>
+              <input id="email-input" name="email" type="email" inputmode="email" autocomplete="email" maxlength="254" placeholder="you@example.com" aria-describedby="email-help" required>
+            </div>
+            <p class="small text-muted mt-2 mb-0" id="email-help">We email your booking confirmations and reports here.</p>
           </div>
 
           <div class="ew-alert mt-3" id="otp-error" role="alert"><i class="bi bi-exclamation-circle-fill"></i><span></span></div>

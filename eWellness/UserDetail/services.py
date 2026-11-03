@@ -82,8 +82,9 @@ def _split_name(full_name):
 
 
 @transaction.atomic
-def verify_login_otp(request, mobile, code, full_name='', reset_passcode=False):
-    """Validate the OTP, create the customer if the number is new and start the session."""
+def verify_login_otp(request, mobile, code, full_name='', reset_passcode=False, email=''):
+    """Validate the OTP, create the customer if the number is new and start the session.
+    A new account must give an email address: every booking and report notification is sent there."""
     config = PlatformSetting.get_solo()
     otp = OTPVerification.objects.select_for_update().filter(
         mobile=mobile, purpose=OTPVerification.PURPOSE_LOGIN, is_verified=False).first()
@@ -110,8 +111,11 @@ def verify_login_otp(request, mobile, code, full_name='', reset_passcode=False):
         first_name, last_name = _split_name(full_name)
         if not first_name:
             raise ServiceError("Please enter your name to create your account.", 400, name_required=True)
+        email = (email or '').strip().lower()
+        if not email:
+            raise ServiceError("Please enter your email address to create your account.", 400, email_required=True)
         user = User.objects.create_user(
-            contact_number=mobile, first_name=first_name, last_name=last_name, role=User.ROLE_CUSTOMER)
+            contact_number=mobile, first_name=first_name, last_name=last_name, role=User.ROLE_CUSTOMER, email=email)
         CustomerProfile.objects.create(
             user=user, registration_source=CustomerProfile.SOURCE_SELF, profile_completed=False)
         created = True
@@ -138,8 +142,12 @@ def verify_login_otp(request, mobile, code, full_name='', reset_passcode=False):
             mark_passcode_verified(request, user)
     ActivityLog.objects.create(
         user=user, role=user.role, action='user_registered' if created else 'user_login',
-        entity_type='User', entity_id=str(user.pk), description=f"{user.role} logged in with mobile OTP",
+        entity_type='User', entity_id=str(user.pk),         description=f"{user.role} logged in with mobile OTP",
         ip_address=get_client_ip(request), user_agent=_user_agent(request))
+    if created:
+        from Notification import services as notification_services
+        notification_services.welcome(user)
+
 
     return user, created
 

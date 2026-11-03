@@ -36,7 +36,7 @@ class AuthViewSet(viewsets.ViewSet):
 
         data = serializer.validated_data
         user, created = services.verify_login_otp(
-            request, data['mobile'], data['otp'], data['name'], data['reset_passcode'])
+            request, data['mobile'], data['otp'], data['name'], data['reset_passcode'], data['email'])
 
         user_data = services.serialize_session_user(user)
         user_data['redirect_url'] = services.safe_next_url(request, data['next'], user_data['home_url'])

@@ -4,7 +4,9 @@ from rest_framework import serializers
 class ProfileSerializer(serializers.Serializer):
     first_name = serializers.CharField(max_length=150)
     last_name = serializers.CharField(max_length=150, required=False, allow_blank=True, default='')
-    email = serializers.EmailField(required=False, allow_blank=True, default='')
+    email = serializers.EmailField(
+        max_length=254, error_messages={'required': 'Enter your email address.', 'blank': 'Enter your email address.',
+                                        'invalid': 'Enter a valid email address.'})
 
 
 class LocationSerializer(serializers.Serializer):

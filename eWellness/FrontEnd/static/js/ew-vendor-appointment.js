@@ -72,11 +72,16 @@
 
     const main =
       pending +
+      actionsPanel(d.actions) +
       panel('Visit Details', rows([
         ['Date', esc(d.date_label)], ['Time', esc(d.time)],
         ['Visit', esc(d.visit_label || 'Not marked yet')], ['Report', esc(d.report_label || '-')],
-      ]) + reschedInfo) +
-      actionsPanel(d.actions) +
+      ]) + reschedInfo) +      
+      panel('Patient', rows([
+        ['Name', esc(d.patient.name)], ['Age', esc(d.patient.age || '-')], ['Gender', esc(d.patient.gender || '-')],
+        ['Mobile', d.patient.mobile ? '<a href="tel:' + esc(d.patient.mobile) + '">' + esc(d.patient.mobile) + '</a>' : '-'],
+        ['Booked by', esc(d.customer.name)],
+      ]) + (d.customer_notes ? '<p class="v-help"><b>Customer note:</b> ' + esc(d.customer_notes) + '</p>' : '')) +
       panel('Tests booked (your rate before GST)', d.items.map(function (i) {
         return '<div class="v-row"><span>' + esc(i.name) + (i.quantity > 1 ? ' x' + i.quantity : '') +
           (i.fasting ? '<br><small class="text-danger">Fasting required</small>' : '') +
@@ -88,11 +93,6 @@
       documentsPanel();
 
     const side =
-      panel('Patient', rows([
-        ['Name', esc(d.patient.name)], ['Age', esc(d.patient.age || '-')], ['Gender', esc(d.patient.gender || '-')],
-        ['Mobile', d.patient.mobile ? '<a href="tel:' + esc(d.patient.mobile) + '">' + esc(d.patient.mobile) + '</a>' : '-'],
-        ['Booked by', esc(d.customer.name)],
-      ]) + (d.customer_notes ? '<p class="v-help"><b>Customer note:</b> ' + esc(d.customer_notes) + '</p>' : '')) +
       panel('Notes and remarks',
         '<textarea id="remarks" class="v-input" rows="4" maxlength="2000" placeholder="Add remarks about this appointment" aria-label="Remarks"' +
         (d.actions.can_edit_notes ? '' : ' disabled') + '>' + esc(d.vendor_remarks) + '</textarea>' +

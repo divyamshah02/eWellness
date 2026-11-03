@@ -80,12 +80,14 @@
     };
   };
 
-  V.modal = function (title, bodyHtml, footerHtml) {
+  // options.dialogClass adds Bootstrap sizing classes, e.g. 'modal-lg modal-fullscreen-sm-down'.
+  V.modal = function (title, bodyHtml, footerHtml, options) {
     const el = document.createElement('div');
     el.className = 'modal fade v-modal';
     el.tabIndex = -1;
-    el.innerHTML = '<div class="modal-dialog modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">' +
-      '<div class="modal-header"><h2 class="modal-title">' + esc(title) + '</h2>' +
+    el.setAttribute('aria-labelledby', 'v-modal-title');
+    el.innerHTML = '<div class="modal-dialog modal-dialog-centered modal-dialog-scrollable ' + esc((options && options.dialogClass) || '') + '"><div class="modal-content">' +
+      '<div class="modal-header"><h2 class="modal-title" id="v-modal-title">' + esc(title) + '</h2>' +
       '<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>' +
       '<div class="modal-body">' + bodyHtml + '</div>' +
       (footerHtml ? '<div class="modal-footer">' + footerHtml + '</div>' : '') + '</div></div>';

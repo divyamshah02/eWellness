@@ -452,6 +452,23 @@ def compose_reschedule_answered(appointment, proposal, accepted, reason=''):
     return [_customer_message(appointment, f'Reschedule not approved for {ref}', content, 'reschedule_declined_customer')]
 
 
+def compose_welcome(user):
+    name = brand()['name']
+    content = {
+        'preheader': f'Welcome to {name}. Your account is ready.',
+        'badge': ('Account created', 'success'),
+        'heading': f'Welcome to {name}',
+        'intro': [f'Hi {_first_name(user)}, your account is ready. Book lab tests and health check-ups at trusted partners '
+                  'and get your reports here as soon as they are ready.'],
+        'actions': [('Book a test', _url('/app/'), 'primary')],
+        'sections': [('Your account', [('Registered mobile', _text(user, 'contact_number')), ('Email', _text(user, 'email'))])],
+        'steps': ['Choose a partner and a test.', 'Pick a time and pay securely online.',
+                  'The partner confirms your slot and we email you.', 'Your report appears under My bookings.'],
+        'reason': f'You are receiving this email because an account was created on {name} with this email address.',
+    }
+    return [_message('customer', user, _text(user, 'email'), f'Welcome to {name}', content, 'welcome')]
+
+
 def compose_event_registered(registration):
     event, customer = registration.event, registration.customer
     start = timezone.localtime(event.start_datetime)

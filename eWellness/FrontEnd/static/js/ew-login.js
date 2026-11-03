@@ -24,6 +24,7 @@
   var resendTimer = document.getElementById('resend-timer');
   var nameWrap = document.getElementById('name-wrap');
   var nameInput = document.getElementById('name-input');
+  var emailInput = document.getElementById('email-input');
   var devChip = document.getElementById('dev-chip');
 
   function show(name) {
@@ -87,8 +88,9 @@
   /* ---------- Step 2 ---------- */
   function otpValue() { return boxes.map(function (b) { return b.value; }).join(''); }
   function otpReady() {
-    return otpValue().length === state.otpLength && (!state.isNew || nameInput.value.trim().length > 1);
+    return otpValue().length === state.otpLength && (!state.isNew || (nameInput.value.trim().length > 1 && emailValid()));
   }
+  function emailValid() { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(emailInput.value.trim()); }
   function refreshVerify() { verifyBtn.disabled = !otpReady(); }
 
   function clearBoxes() {
@@ -176,6 +178,7 @@
   });
 
   nameInput.addEventListener('input', refreshVerify);
+  emailInput.addEventListener('input', refreshVerify);
 
   document.getElementById('back-btn').addEventListener('click', function () {
     clearInterval(state.timer);
@@ -202,7 +205,7 @@
     var result = await EW.api(urls.verify, {
       method: 'POST',
       skipAuthRedirect: true,
-      data: { mobile: state.mobile, otp: otpValue(), name: nameInput.value.trim(), next: nextUrl, reset_passcode: forgotPasscode }
+      data: { mobile: state.mobile, otp: otpValue(), name: nameInput.value.trim(), email: emailInput.value.trim(), next: nextUrl, reset_passcode: forgotPasscode }
     });
     setLoading(verifyBtn, false);
 

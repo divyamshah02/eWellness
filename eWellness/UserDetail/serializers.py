@@ -21,6 +21,9 @@ class VerifyOtpSerializer(serializers.Serializer):
     mobile = MobileField(max_length=20)
     otp = serializers.RegexField(r'^\d{6}$', error_messages={'invalid': 'Enter the 6 digit OTP.'})
     name = serializers.CharField(max_length=150, required=False, allow_blank=True, default='')
+    email = serializers.EmailField(
+        max_length=254, required=False, allow_blank=True, default='',
+        error_messages={'invalid': 'Enter a valid email address.'})
     next = serializers.CharField(max_length=300, required=False, allow_blank=True, default='')
     reset_passcode = serializers.BooleanField(required=False, default=False)
 

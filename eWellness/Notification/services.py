@@ -125,6 +125,10 @@ def appointment_rescheduled(appointment, old_when):
     _send_all(compose.compose_rescheduled(appointment, old_when))
 
 
+def welcome(user):
+    _send_all(compose.compose_welcome(user))
+
+
 def event_registered(registration):
     _send_all(compose.compose_event_registered(registration))
 
