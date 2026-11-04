@@ -410,7 +410,7 @@ def serialize_appointment_detail(appointment):
     can_reschedule, reason = _reschedule_state(appointment, config)
     vendor = appointment.vendor
     link = appointment.payment_links.filter(status=PaymentLink.STATUS_ACTIVE).order_by('-created_at').first()
-    pay_url = f'/pay/{link.token}/' if link and link.is_usable and appointment.status == Appointment.STATUS_PENDING_PAYMENT else ''
+    pay_url = f'/pay/{link.token}/?open_tab=true' if link and link.is_usable and appointment.status == Appointment.STATUS_PENDING_PAYMENT else ''
     proposal = pending_reschedule(appointment) if appointment.status == Appointment.STATUS_RESCHEDULE_PENDING else None
     return {
         'pending_reschedule': ({

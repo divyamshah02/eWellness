@@ -101,6 +101,7 @@
   }
 
   function setStep(n) {
+    if (state.payUrl) return;
     state.step = n;
     Object.keys(panels).forEach(function (k) { panels[k].hidden = Number(k) !== n; });
     stepItems.forEach(function (item) {
@@ -115,6 +116,7 @@
   }
 
   async function submit() {
+    const tab = EW.reserveTab();
     state.busy = true;
     updateAction();
     EW.setBusy(el.action, true, 'Reserving your slot');
@@ -127,9 +129,15 @@
       },
     });
     if (res.success) {
-      window.location.href = res.data.pay_url;
+      state.payUrl = res.data.pay_url;
+      state.busy = false;
+      EW.setBusy(el.action, false);
+      el.action.disabled = false;
+      el.action.innerHTML = '<i class="bi bi-credit-card me-2"></i>Open payment page';
+      if (EW.goToPayment(state.payUrl, tab)) EW.toast('Payment opened in a new tab. Finish it there and this page will update.');
       return;
     }
+    if (tab) tab.close();
     state.busy = false;
     EW.setBusy(el.action, false);
     EW.toast(res.error || 'Could not create your booking. Please try again.');
@@ -141,6 +149,7 @@
   }
 
   el.action.addEventListener('click', function () {
+    if (state.payUrl) { EW.goToPayment(state.payUrl); return; }
     if (state.busy || !stepValid()) return;
     if (state.step < 3) setStep(state.step + 1);
     else submit();

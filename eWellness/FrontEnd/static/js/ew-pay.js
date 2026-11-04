@@ -33,9 +33,18 @@
     });
   }
 
+  const openedInTab = new URLSearchParams(window.location.search).get('open_tab') === 'true';
+
   function finish(redirect) {
     clearInterval(interval);
-    window.location.href = redirect;
+    if (!openedInTab) {
+      window.location.href = redirect;
+      return;
+    }
+    EW.announcePaid(redirect, function (answered) {
+      if (answered) window.close();
+      setTimeout(function () { window.location.href = redirect; }, answered ? 800 : 0);
+    });
   }
 
   function reset() {

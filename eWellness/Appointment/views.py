@@ -78,7 +78,7 @@ class BookingViewSet(viewsets.ViewSet):
         return success_response({
             'appointment_id': appointment.id,
             'reference': appointment.reference_number,
-            'pay_url': f'/pay/{link.token}/',
+            'pay_url': f'/pay/{link.token}/?open_tab=true',
         }, status.HTTP_201_CREATED)
 
     @action(detail=False, methods=['get'], url_path='appointments')

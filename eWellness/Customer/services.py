@@ -291,7 +291,7 @@ def _my_registration(reg, origin):
     return {
         'id': reg.id, 'ref': reg.registration_ref, 'status': reg.status, 'status_label': reg.get_status_display(),
         'payment_status': reg.payment_status, 'participants': reg.participants, 'amount': _money(reg.amount),
-        'pay_url': f'{origin}/pay/{link.token}/' if link else '',
+        'pay_url': f'{origin}/pay/{link.token}/?open_tab=true' if link else '',
         'can_cancel': reg.status in (EventRegistration.STATUS_PENDING_PAYMENT, EventRegistration.STATUS_WAITLISTED)
         or (reg.status == EventRegistration.STATUS_REGISTERED and reg.payment_status != EventRegistration.PAYMENT_PAID),
     }

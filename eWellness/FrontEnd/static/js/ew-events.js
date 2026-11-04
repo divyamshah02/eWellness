@@ -47,7 +47,7 @@
       out.push('<div class="detail-row"><i class="bi bi-patch-check"></i><div><small>Your registration &middot; ' + esc(r.ref) + '</small><strong>' +
         esc(r.status_label) + ' &middot; ' + esc(r.participants) + ' ' + (r.participants > 1 ? 'people' : 'person') +
         (r.payment_status === 'paid' ? ' &middot; Paid ' + EW.rupee(r.amount) : '') + '</strong></div></div>');
-      if (r.pay_url) out.push('<a class="btn btn-ew btn-ew-lg" href="' + esc(r.pay_url) + '">Pay ' + EW.rupee(r.amount) + ' to confirm</a>');
+      if (r.pay_url) out.push('<a class="btn btn-ew btn-ew-lg" data-pay-link href="' + esc(r.pay_url) + '" target="_blank" rel="noopener">Pay ' + EW.rupee(r.amount) + ' to confirm</a>');
       if (r.can_cancel) out.push('<button type="button" class="btn btn-ew-outline btn-ew-lg" data-cancel="' + r.id + '">Cancel registration</button>');
       return out.join('');
     }
@@ -105,17 +105,21 @@
   async function register(btn) {
     const e = find(btn.dataset.event);
     const people = document.getElementById('event-people');
+    const tab = EW.reserveTab();
     EW.setBusy(btn, true, 'Registering');
     const res = await EW.api(root.dataset.register, { method: 'POST', data: { event_id: e.id, participants: people ? people.value : 1 } });
     if (!res.success) {
+      if (tab) tab.close();
       EW.setBusy(btn, false);
       EW.toast(res.error || 'Could not register. Please try again.');
       return;
     }
     if (res.data.pay_url) {
-      window.location.href = res.data.pay_url;
+      EW.setBusy(btn, false);
+      if (EW.goToPayment(res.data.pay_url, tab)) EW.toast('Payment opened in a new tab. Finish it there and this page will update.');
       return;
     }
+    if (tab) tab.close();
     EW.toast('You are registered. A confirmation email is on its way.');
     await load(true);
     detail(find(e.id));

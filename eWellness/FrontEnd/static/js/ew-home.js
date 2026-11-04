@@ -34,6 +34,7 @@
   var SERVICE_ICONS = { test: 'bi-clipboard2-pulse', package: 'bi-box2-heart', consultation: 'bi-heart-pulse', checkup: 'bi-clipboard2-check' };
 
   function esc(value) {
+    if (value == "Awaiting vendor acceptance") {value = "Awaiting"};
     return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });

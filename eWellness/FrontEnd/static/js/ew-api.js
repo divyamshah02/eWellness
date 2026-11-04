@@ -38,3 +38,69 @@ EW.api = async function (url, options) {
   }
   return json;
 };
+
+// Payment opens in its own tab. The original tab follows along once the payment is confirmed.
+EW.payUrl = function (url) {
+  if (!url) return url;
+  const target = new URL(url, window.location.origin);
+  target.searchParams.set('open_tab', 'true');
+  return target.toString();
+};
+
+// Call this straight from the click, before any await, so the browser does not treat the tab as a blocked popup.
+EW.reserveTab = function () {
+  const tab = window.open('', '_blank');
+  if (tab) { try { tab.opener = null; } catch (ignored) { /* cross origin */ } }
+  return tab;
+};
+
+EW.goToPayment = function (url, tab) {
+  const target = EW.payUrl(url);
+  EW.awaitingPayment = true;
+  if (tab && !tab.closed) {
+    tab.location.href = target;
+    tab.focus();
+    return true;
+  }
+  const fresh = window.open(target, '_blank');
+  if (fresh) return true;
+  window.location.href = target;
+  return false;
+};
+
+document.addEventListener('click', function (event) {
+  const link = event.target.closest && event.target.closest('a[data-pay-link]');
+  if (!link || event.metaKey || event.ctrlKey || event.shiftKey) return;
+  event.preventDefault();
+  EW.goToPayment(link.getAttribute('href'));
+});
+
+(function () {
+  if (!('BroadcastChannel' in window)) {
+    EW.announcePaid = function (redirect, done) { done(false); };
+    return;
+  }
+  const channel = new BroadcastChannel('ew-payment');
+  let waiting = null;
+  channel.onmessage = function (event) {
+    const message = event.data || {};
+    if (message.type === 'ack' && waiting) { waiting(true); return; }
+    if (message.type === 'paid' && message.redirect && EW.awaitingPayment && !document.getElementById('pay')) {
+      channel.postMessage({ type: 'ack' });
+      window.location.href = message.redirect;
+    }
+  };
+  // Tells the tab that opened the payment where to go. Resolves true when that tab answered.
+  EW.announcePaid = function (redirect, done) {
+    let settled = false;
+    const settle = function (answered) {
+      if (settled) return;
+      settled = true;
+      waiting = null;
+      done(answered);
+    };
+    waiting = settle;
+    channel.postMessage({ type: 'paid', redirect: redirect });
+    setTimeout(function () { settle(false); }, 700);
+  };
+})();

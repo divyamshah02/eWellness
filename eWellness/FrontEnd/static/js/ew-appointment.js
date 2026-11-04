@@ -87,7 +87,7 @@
     const reports = (a.documents || []);
     const mainReport = reports.filter(function (d) { return d.type === 'report'; })[0] || reports[0];
     if (mainReport) actions.push('<button class="btn btn-ew" type="button" data-view-doc="' + mainReport.id + '"><i class="bi bi-file-earmark-medical me-2"></i>View report</button>');
-    if (a.pay_url) actions.push('<a class="btn btn-ew btn-ew-lg" href="' + esc(a.pay_url) + '"><i class="bi bi-credit-card me-2"></i>Complete payment</a>');
+    if (a.pay_url) actions.push('<a class="btn btn-ew btn-ew-lg" data-pay-link href="' + esc(a.pay_url) + '" target="_blank" rel="noopener"><i class="bi bi-credit-card me-2"></i>Complete payment</a>');
     if (a.can_reschedule) actions.push('<button class="btn btn-ew-outline btn" type="button" data-bs-toggle="offcanvas" data-bs-target="#resched-sheet"><i class="bi bi-calendar2-week me-1"></i>Reschedule</button>');
     if (a.vendor.phone) actions.push('<a class="btn btn-ew-outline btn" href="tel:' + esc(a.vendor.phone) + '"><i class="bi bi-telephone-fill me-1"></i>Call partner</a>');
     actions.push('<a class="btn btn-ew-outline btn" href="' + esc(EW.directionsUrl(a.vendor)) + '" target="_blank" rel="noopener"><i class="bi bi-sign-turn-right-fill me-1"></i>Directions</a>');
