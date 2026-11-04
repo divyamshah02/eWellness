@@ -447,9 +447,25 @@ def build_workbook(user, params, payout_id=None):
         for idx, size in enumerate(sizes, 1):
             ws.column_dimensions[get_column_letter(idx)].width = size
 
-    records = []
-    for appointment in qs:
-        records.append((appointment, appointment_finance(appointment)))
+    records = [(appointment, appointment_finance(appointment)) for appointment in qs]
+
+    def write_row(ws, r, values, money_cols=(), date_cols=(), text_cols=()):
+        for c, value in enumerate(values, 1):
+            cell = ws.cell(row=r, column=c, value=value)
+            cell.border = box
+            if c in date_cols:
+                cell.number_format = 'DD-MMM-YYYY'
+            elif c in text_cols:
+                cell.number_format = '@'
+            elif c in money_cols:
+                cell.number_format = money_fmt
+
+    def write_total(ws, r, sums, money_cols):
+        ws.cell(row=r, column=1, value='TOTAL').font = bold
+        for c, value in sums.items():
+            cell = ws.cell(row=r, column=c, value=float(value))
+            cell.font, cell.fill = bold, soft
+            cell.number_format = money_fmt if c in money_cols else '0'
 
     wb = Workbook()
     summary_ws = wb.active
@@ -458,74 +474,65 @@ def build_workbook(user, params, payout_id=None):
     appt_ws = wb.create_sheet('Appointments')
     gst_ws = wb.create_sheet('GST Summary')
 
-    # ---- Appointments sheet
+    # ---- Appointments sheet (plain values so every viewer, including Excel Protected View, shows them)
     a_cols = ['Reference', 'Visit date', 'Vendor code', 'Vendor', 'Patient', 'Services', 'Status',
               'Customer base', 'Customer GST', 'Customer total', 'Vendor taxable value', 'Vendor GST',
               'Vendor payable', 'Platform share', 'Net GST', 'Check (should be 0)', 'Payout', 'Payout status']
     header(appt_ws, 1, a_cols)
+    a_sums = [ZERO] * 9
     for r, (appointment, fin) in enumerate(records, 2):
         state, ref = _settlement(appointment)
-        values = [appointment.reference_number, appointment.scheduled_date, appointment.vendor.vendor_code,
-                  appointment.vendor.name, appointment.patient_name,
-                  ', '.join(i.service_name for i in appointment.items.all()), appointment.get_status_display(),
-                  float(fin['base']), float(fin['gst']), float(fin['total']), float(fin['vendor_taxable']),
-                  float(fin['vendor_gst']), float(fin['vendor_payable']), f'=H{r}-K{r}', f'=I{r}-L{r}',
-                  f'=ROUND(J{r}-M{r}-N{r}-O{r},2)', ref, 'Not in a payout' if state == 'unsettled' else state.title()]
-        for c, value in enumerate(values, 1):
-            cell = appt_ws.cell(row=r, column=c, value=value)
-            cell.border = box
-            if c == 2:
-                cell.number_format = 'DD-MMM-YYYY'
-            elif 8 <= c <= 16:
-                cell.number_format = money_fmt
-    last = len(records) + 1
-    total_row = last + 1
-    appt_ws.cell(row=total_row, column=1, value='TOTAL').font = bold
-    for c in range(8, 17):
-        letter = get_column_letter(c)
-        cell = appt_ws.cell(row=total_row, column=c, value=f'=SUM({letter}2:{letter}{max(last, 2)})')
-        cell.font, cell.number_format, cell.fill = bold, money_fmt, soft
+        platform = fin['base'] - fin['vendor_taxable']
+        net_gst = fin['gst'] - fin['vendor_gst']
+        check = money(fin['total'] - fin['vendor_payable'] - platform - net_gst)
+        amounts = [fin['base'], fin['gst'], fin['total'], fin['vendor_taxable'], fin['vendor_gst'],
+                   fin['vendor_payable'], platform, net_gst, check]
+        a_sums = [s + a for s, a in zip(a_sums, amounts)]
+        write_row(appt_ws, r, [
+            appointment.reference_number, appointment.scheduled_date, appointment.vendor.vendor_code,
+            appointment.vendor.name, appointment.patient_name,
+            ', '.join(i.service_name for i in appointment.items.all()), appointment.get_status_display(),
+            *[float(a) for a in amounts], ref, 'Not in a payout' if state == 'unsettled' else state.title(),
+        ], money_cols=range(8, 17), date_cols=(2,))
+    write_total(appt_ws, len(records) + 2, {c: a_sums[c - 8] for c in range(8, 17)}, range(8, 17))
     appt_ws.freeze_panes = 'C2'
     if records:
-        appt_ws.auto_filter.ref = f'A1:{get_column_letter(len(a_cols))}{last}'
+        appt_ws.auto_filter.ref = f'A1:{get_column_letter(len(a_cols))}{len(records) + 1}'
     widths(appt_ws, [20, 13, 14, 28, 22, 38, 14, 13, 13, 14, 15, 12, 14, 14, 12, 14, 18, 16])
+    collected, platform_total, gst_total, vendor_gst_total, net_gst_total = a_sums[2], a_sums[6], a_sums[1], a_sums[4], a_sums[7]
+    appt_payable_total = a_sums[5]
 
     # ---- Vendor payouts sheet
     grouped = {}
     for appointment, fin in records:
-        grouped.setdefault(appointment.vendor_id, appointment.vendor)
+        entry = grouped.setdefault(appointment.vendor_id, {
+            'vendor': appointment.vendor, 'count': 0, 'taxable': ZERO, 'gst': ZERO, 'payable': ZERO})
+        entry['count'] += 1
+        entry['taxable'] += fin['vendor_taxable']
+        entry['gst'] += fin['vendor_gst']
+        entry['payable'] += fin['vendor_payable']
     v_cols = ['Vendor code', 'Vendor', 'GSTIN', 'PAN', 'Account holder', 'Bank', 'Account number', 'IFSC', 'UPI',
-              'Appointments', 'Taxable value', 'GST', 'Gross payable', 'TDS %', 'TDS deducted',
-              'Other adjustments', 'Net payable to vendor']
+              'Appointments', 'Taxable value', 'GST', 'Gross payable', 'TDS %', 'TDS deducted', 'Net payable to vendor']
     header(vendor_ws, 1, v_cols)
-    vendors_sorted = sorted(grouped.values(), key=lambda v: v.name.lower())
-    rng = f'$1:${max(last, 2)}'
-    for r, vendor in enumerate(vendors_sorted, 2):
-        def col(letter):
-            return f"Appointments!${letter}$2:${letter}${max(last, 2)}"
-        values = [
+    v_sums = {10: 0, 11: ZERO, 12: ZERO, 13: ZERO, 15: ZERO, 16: ZERO}
+    entries = sorted(grouped.values(), key=lambda e: e['vendor'].name.lower())
+    for r, entry in enumerate(entries, 2):
+        vendor = entry['vendor']
+        tds_percent = Decimal(vendor.tds_percent or 0)
+        tds = money(entry['taxable'] * tds_percent / 100)
+        net = entry['payable'] - tds
+        for col, value in ((10, entry['count']), (11, entry['taxable']), (12, entry['gst']),
+                           (13, entry['payable']), (15, tds), (16, net)):
+            v_sums[col] += value
+        write_row(vendor_ws, r, [
             vendor.vendor_code, vendor.name, vendor.gst_number, vendor.pan_number, vendor.bank_account_name,
             vendor.bank_name, str(vendor.bank_account_number or ''), vendor.bank_ifsc, vendor.upi_id,
-            f'=COUNTIFS({col("C")},A{r})', f'=SUMIFS({col("K")},{col("C")},A{r})',
-            f'=SUMIFS({col("L")},{col("C")},A{r})', f'=SUMIFS({col("M")},{col("C")},A{r})',
-            float(vendor.tds_percent or 0), f'=ROUND(K{r}*N{r}/100,2)', 0.0, f'=ROUND(M{r}-O{r}-P{r},2)']
-        for c, value in enumerate(values, 1):
-            cell = vendor_ws.cell(row=r, column=c, value=value)
-            cell.border = box
-            if c == 7:
-                cell.number_format = '@'
-            if c >= 11 and c != 14:
-                cell.number_format = money_fmt
-    v_last = len(vendors_sorted) + 1
-    v_total = v_last + 1
-    vendor_ws.cell(row=v_total, column=1, value='TOTAL').font = bold
-    for c in (10, 11, 12, 13, 15, 16, 17):
-        letter = get_column_letter(c)
-        cell = vendor_ws.cell(row=v_total, column=c, value=f'=SUM({letter}2:{letter}{max(v_last, 2)})')
-        cell.font, cell.fill = bold, soft
-        cell.number_format = money_fmt if c != 10 else '0'
+            entry['count'], float(entry['taxable']), float(entry['gst']), float(entry['payable']),
+            float(tds_percent), float(tds), float(net),
+        ], money_cols=(11, 12, 13, 15, 16), text_cols=(7,))
+    write_total(vendor_ws, len(entries) + 2, v_sums, (11, 12, 13, 15, 16))
     vendor_ws.freeze_panes = 'C2'
-    widths(vendor_ws, [14, 30, 18, 13, 24, 22, 20, 13, 20, 13, 14, 12, 15, 8, 13, 14, 18])
+    widths(vendor_ws, [14, 30, 18, 13, 24, 22, 20, 13, 20, 13, 14, 12, 15, 8, 13, 18])
 
     # ---- GST sheet
     g_cols = ['GST rate %', 'Taxable value (customer)', 'GST collected from customers',
@@ -538,18 +545,13 @@ def build_workbook(user, params, payout_id=None):
             b[0] += line['base']
             b[1] += line['gst']
             b[2] += line['vendor_gst']
+    g_sums = {2: ZERO, 3: ZERO, 4: ZERO, 5: ZERO}
     for r, (rate, (base, gst, vgst)) in enumerate(sorted(by_rate.items()), 2):
-        for c, value in enumerate([float(rate), float(base), float(gst), float(vgst), f'=C{r}-D{r}'], 1):
-            cell = gst_ws.cell(row=r, column=c, value=value)
-            cell.border = box
-            if c > 1:
-                cell.number_format = money_fmt
-    g_last = len(by_rate) + 1
-    gst_ws.cell(row=g_last + 1, column=1, value='TOTAL').font = bold
-    for c in range(2, 6):
-        letter = get_column_letter(c)
-        cell = gst_ws.cell(row=g_last + 1, column=c, value=f'=SUM({letter}2:{letter}{max(g_last, 2)})')
-        cell.font, cell.fill, cell.number_format = bold, soft, money_fmt
+        for col, value in ((2, base), (3, gst), (4, vgst), (5, gst - vgst)):
+            g_sums[col] += value
+        write_row(gst_ws, r, [float(rate), float(base), float(gst), float(vgst), float(gst - vgst)],
+                  money_cols=(2, 3, 4, 5))
+    write_total(gst_ws, len(by_rate) + 2, g_sums, (2, 3, 4, 5))
     widths(gst_ws, [14, 26, 28, 24, 24])
 
     # ---- Summary sheet
@@ -559,48 +561,47 @@ def build_workbook(user, params, payout_id=None):
         ('Period', f"{start.strftime('%d %b %Y')} to {end.strftime('%d %b %Y')}"),
         ('Generated on', timezone.localtime().strftime('%d %b %Y, %H:%M')),
         ('Generated by', common.person_name(user)),
-        ('Appointments included', f"=COUNTA(Appointments!A2:A{max(last, 2)})"),
-        ('Vendors to pay', f"=COUNTA('Vendor Payouts'!A2:A{max(v_last, 2)})"),
+        ('Appointments included', len(records)),
+        ('Vendors to pay', len(entries)),
     ]
     for i, (label, value) in enumerate(meta, 3):
         summary_ws.cell(row=i, column=1, value=label).font = bold
-        summary_ws.cell(row=i, column=2, value=value)
+        summary_ws.cell(row=i, column=2, value=value).alignment = Alignment(horizontal='left')
     row = 9
     summary_ws.cell(row=row, column=1, value='Amounts').font = Font(bold=True, size=12, color='1B2559')
     lines = [
-        ('Collected from customers (incl. GST)', f"=Appointments!J{total_row}"),
-        ('Gross payable to vendors', f"='Vendor Payouts'!M{v_total}"),
-        ('TDS to deduct', f"='Vendor Payouts'!O{v_total}"),
-        ('Net amount to transfer to vendors', f"='Vendor Payouts'!Q{v_total}"),
-        ('Platform share (service fee, before GST)', f"=Appointments!N{total_row}"),
-        ('GST collected from customers', f"=Appointments!I{total_row}"),
-        ('GST charged by vendors', f"=Appointments!L{total_row}"),
-        ('Net GST to account for', f"=Appointments!O{total_row}"),
+        ('Collected from customers (incl. GST)', collected),
+        ('Gross payable to vendors', v_sums[13]),
+        ('TDS to deduct', v_sums[15]),
+        ('Net amount to transfer to vendors', v_sums[16]),
+        ('Platform share (service fee, before GST)', platform_total),
+        ('GST collected from customers', gst_total),
+        ('GST charged by vendors', vendor_gst_total),
+        ('Net GST to account for', net_gst_total),
     ]
-    for i, (label, formula) in enumerate(lines, row + 1):
+    for i, (label, amount) in enumerate(lines, row + 1):
         summary_ws.cell(row=i, column=1, value=label)
-        cell = summary_ws.cell(row=i, column=2, value=formula)
+        cell = summary_ws.cell(row=i, column=2, value=float(amount))
         cell.number_format = money_fmt
         cell.font = bold if 'Net amount' in label else Font()
     check_row = row + len(lines) + 2
     summary_ws.cell(row=check_row, column=1, value='Reconciliation checks').font = Font(bold=True, size=12, color='1B2559')
     checks = [
         ('Customer total - (vendor payable + platform share + net GST)',
-         f"=ROUND(Appointments!J{total_row}-Appointments!M{total_row}-Appointments!N{total_row}-Appointments!O{total_row},2)"),
-        ('Appointments sheet vendor payable - Vendor sheet gross payable',
-         f"=ROUND(Appointments!M{total_row}-'Vendor Payouts'!M{v_total},2)"),
-        ('Appointments sheet GST - GST sheet total', f"=ROUND(Appointments!I{total_row}-'GST Summary'!C{g_last + 1},2)"),
+         money(collected - appt_payable_total - platform_total - net_gst_total)),
+        ('Appointments sheet vendor payable - Vendor sheet gross payable', money(appt_payable_total - v_sums[13])),
+        ('Appointments sheet GST - GST sheet total', money(gst_total - g_sums[3])),
     ]
-    for i, (label, formula) in enumerate(checks, check_row + 1):
+    for i, (label, diff) in enumerate(checks, check_row + 1):
         summary_ws.cell(row=i, column=1, value=label)
-        cell = summary_ws.cell(row=i, column=2, value=formula)
+        cell = summary_ws.cell(row=i, column=2, value=float(diff))
         cell.number_format = money_fmt
-        status = summary_ws.cell(row=i, column=3, value=f'=IF(B{i}=0,"OK","CHECK")')
+        status = summary_ws.cell(row=i, column=3, value='OK' if diff == 0 else 'CHECK')
         status.font = bold
     note_row = check_row + len(checks) + 2
     summary_ws.cell(row=note_row, column=1, value=(
         "Vendor GST is taken from each test's GST setting. TDS is calculated on the vendor taxable value. "
-        "Adjust 'Other adjustments' on the Vendor Payouts sheet if needed."))
+        "All figures are calculated values, so they show in any spreadsheet viewer."))
     summary_ws.cell(row=note_row, column=1).alignment = Alignment(wrap_text=True)
     summary_ws.merge_cells(start_row=note_row, start_column=1, end_row=note_row, end_column=3)
     summary_ws.row_dimensions[note_row].height = 48

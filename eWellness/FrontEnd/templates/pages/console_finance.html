@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block ccontent %}
-<div id="page" data-api="console-finance-api" data-export="{% url 'console-finance-api-export' %}">
+<div id="page" data-api="console-finance-api" data-export-url="{% url 'console-finance-api-export' %}">
   <div class="c-note">
     Figures below follow one rule for every booking: <b>customer total = vendor payable + platform share + net GST</b>. Vendor payables count only completed visits that are not yet in a payout.
   </div>

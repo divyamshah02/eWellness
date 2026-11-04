@@ -57,7 +57,7 @@
   function exportUrl(kind, extra) {
     const f = filters();
     delete f.status_payout;
-    return root.dataset.export + C.qs(Object.assign(f, { kind: kind }, extra || {}));
+    return root.dataset.exportUrl + C.qs(Object.assign(f, { kind: kind }, extra || {}));
   }
 
   function exportBtn(kind, label) {
@@ -198,8 +198,8 @@
     m.setBody(h);
 
     m.body.addEventListener('click', function (e) {
-      const ex = e.target.closest('[data-payout-export]');
-      if (ex) { C.download(root.dataset.export + C.qs({ payout_id: d.id }), ex); return; }
+      const ex = e.target.closest('button[data-payout-export]');
+      if (ex) { C.download(root.dataset.exportUrl + C.qs({ payout_id: d.id }), ex); return; }
       const b = e.target.closest('[data-act]');
       if (!b) return;
       const act = b.dataset.act;
@@ -225,7 +225,7 @@
   });
 
   view.addEventListener('click', function (e) {
-    const ex = e.target.closest('[data-export]');
+    const ex = e.target.closest('button[data-export]');
     if (ex) { C.download(exportUrl(ex.dataset.export), ex); return; }
     const pg = e.target.closest('[data-page]');
     if (pg && !pg.disabled) { state.page = Number(pg.dataset.page); RENDER[state.tab](); return; }
