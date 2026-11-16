@@ -1,9 +1,13 @@
 /* Customer home. Built on the ew-theme tokens (navy / red / white). */
 
 .home-hero {
-  position: relative; overflow: hidden; background: var(--ew-navy); color: #fff;
+  position: relative; background: var(--ew-navy); color: #fff;
   border-radius: var(--ew-radius-lg); padding: 1.4rem 1.25rem 1.5rem;
   box-shadow: 0 18px 40px rgba(7, 15, 96, .22);
+}
+/* The globe watermark is clipped here, not on .home-hero, so the search dropdown can extend below the card. */
+.home-hero__bg {
+  position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none;
 }
 .home-hero__mark {
   position: absolute; right: -40px; top: -40px; width: 190px; opacity: .08;

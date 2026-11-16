@@ -13,7 +13,9 @@
      data-respond-url="{% url 'booking-api-respond-reschedule' %}">
 
   <section class="home-hero" aria-label="Welcome">
-    <img class="home-hero__mark" src="{% static 'img/logo.png' %}" alt="" aria-hidden="true">
+    <div class="home-hero__bg" aria-hidden="true">
+      <img class="home-hero__mark" src="{% static 'img/logo.png' %}" alt="">
+    </div>
     <p class="home-hero__hello">Hello, {{ user.first_name|default:"there" }}</p>
     <h1 class="home-hero__title">What care do you need today?</h1>
 

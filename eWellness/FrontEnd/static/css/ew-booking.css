@@ -153,7 +153,7 @@ a.vendor-card, a.service-card { text-decoration: none; color: var(--ew-ink); tex
 .status-hero { text-align: center; padding: 1.75rem 1.25rem; border-radius: var(--ew-radius); background: var(--ew-navy); color: #fff; }
 .status-hero__icon { width: 64px; height: 64px; margin: 0 auto .85rem; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, .16); font-size: 2rem; }
 .status-hero h1 { color: #fff; font-size: 1.5rem; margin: 0 0 .3rem; text-wrap: balance; }
-.status-hero p { margin: 0; opacity: .85; font-weight: 600; }
+.status-hero p { margin: 0; opacity: .85; font-weight: 600; font-size: 0.9rem}
 .status-hero.is-success .status-hero__icon { background: #17a864; animation: ew-pop .45s ease; }
 .status-hero.is-warn { background: #7a1210; }
 @keyframes ew-pop { 0% { transform: scale(.5); opacity: 0; } 70% { transform: scale(1.12); } 100% { transform: scale(1); opacity: 1; } }
