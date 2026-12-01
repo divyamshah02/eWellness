@@ -39,13 +39,14 @@
 .bottom-nav__item.is-active { background: rgba(255,255,255,.14); color: #fff; }
 .bottom-nav__item.is-active i { color: #ff6b6a; }
 
-/* Mobile: Home sits in the middle of the five-item bar; desktop keeps it first. */
+/* Mobile: the middle item of the five-item bar is the main one (vendor Dashboard). The customer bar opts out
+   with .bottom-nav--home-first and keeps Home as the first item everywhere. */
 @media (max-width: 991.98px) {
-  .bottom-nav > .bottom-nav__brand + .bottom-nav__item:nth-child(2) { order: 3; }
-  .bottom-nav > .bottom-nav__item:nth-child(3) { order: 1; }
-  .bottom-nav > .bottom-nav__item:nth-child(4) { order: 2; }
-  .bottom-nav > .bottom-nav__item:nth-child(5) { order: 4; }
-  .bottom-nav > .bottom-nav__item:nth-child(6) { order: 5; }
+  .bottom-nav:not(.bottom-nav--home-first) > .bottom-nav__brand + .bottom-nav__item:nth-child(2) { order: 3; }
+  .bottom-nav:not(.bottom-nav--home-first) > .bottom-nav__item:nth-child(3) { order: 1; }
+  .bottom-nav:not(.bottom-nav--home-first) > .bottom-nav__item:nth-child(4) { order: 2; }
+  .bottom-nav:not(.bottom-nav--home-first) > .bottom-nav__item:nth-child(5) { order: 4; }
+  .bottom-nav:not(.bottom-nav--home-first) > .bottom-nav__item:nth-child(6) { order: 5; }
 }
 
 /* ---- Account sheet ---- */

@@ -35,7 +35,7 @@
       '<h3>' + esc(v.name) + '</h3>' +
       '<p class="vendor-card__area">' + esc(v.area) + '</p>' +
       '<div class="vendor-card__foot">' +
-      (v.min_price != null ? '<span>From <b>' + EW.rupee(v.min_price) + '</b></span>' : '<span>' + (v.is_ipd_hospital ? 'IPD hospital' : '') + '</span>') + badge +
+      (v.min_price != null ? '<span>From <b>' + EW.rupee(v.min_price) + '</b></span>' : '<span>' + (v.is_ipd_hospital ? 'Hospitalization' : '') + '</span>') + badge +
       '</div></div></a>';
   }
 
@@ -43,14 +43,14 @@
     state.categories = data.categories || [];
     renderChips();
     if (data.needs_location) {
-      sub.textContent = 'Choose a location to see partners';
-      grid.innerHTML = emptyState('bi-geo-alt', 'Tell us where you are to see partners near you.', root.dataset.homeUrl, 'Choose location');
+      sub.textContent = 'Choose a location to see care centers';
+      grid.innerHTML = emptyState('bi-geo-alt', 'Tell us where you are to see care centers near you.', root.dataset.homeUrl, 'Choose location');
       return;
     }
     const loc = data.location && data.location.label ? data.location.label : 'your area';
-    sub.textContent = data.vendors.length + (data.vendors.length === 1 ? ' partner' : ' partners') + ' near ' + loc;
+    sub.textContent = data.vendors.length + (data.vendors.length === 1 ? ' care center' : ' care centers') + ' near ' + loc;
     if (!data.vendors.length) {
-      grid.innerHTML = emptyState('bi-search', state.q ? 'No partners match your search.' : 'No partners found nearby for this service yet.');
+      grid.innerHTML = emptyState('bi-search', state.q ? 'No care centers match your search.' : 'No care centers found nearby for this service yet.');
       return;
     }
     grid.innerHTML = data.vendors.map(card).join('');
@@ -65,11 +65,11 @@
       const res = await fetch(root.dataset.url + '?' + params.toString(), { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
       const json = await res.json();
       if (seq !== state.seq) return;
-      if (!res.ok || json.success === false) throw new Error(json.error || 'Could not load partners.');
+      if (!res.ok || json.success === false) throw new Error(json.error || 'Could not load care centers.');
       render(json.data);
     } catch (err) {
       if (seq !== state.seq) return;
-      grid.innerHTML = emptyState('bi-wifi-off', err.message || 'Could not load partners. Please try again.');
+      grid.innerHTML = emptyState('bi-wifi-off', err.message || 'Could not load care centers. Please try again.');
     }
   }
 

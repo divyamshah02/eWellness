@@ -7,14 +7,17 @@
      data-active="{% url 'vendor-service-api-set-active' %}" data-discard="{% url 'vendor-service-api-discard-changes' %}"
      data-delete="{% url 'vendor-service-api-delete-service' %}">
   <div class="page-head">
-    <div class="page-head__text"><h1>Tests and services</h1><p>Rates, details and availability of what you offer.</p></div>
-    <button type="button" class="btn btn-ew" id="t-new"><i class="bi bi-plus-lg me-1"></i>Add test</button>
+    <div class="page-head__text"><h1>Tests and services</h1><p>Rates, details and availability of what you offer, including consultations and their doctors.</p></div>
+    <div class="v-head-actions">
+      <button type="button" class="btn btn-ew-outline" id="t-new-group"><i class="bi bi-person-vcard me-1"></i>Add consultation</button>
+      <button type="button" class="btn btn-ew" id="t-new"><i class="bi bi-plus-lg me-1"></i>Add test</button>
+    </div>
   </div>
 
   <div id="t-tabs" class="chip-row v-tabs-scroll" role="tablist" aria-label="Test status"></div>
 
   <form class="v-filters" role="search" onsubmit="return false">
-    <input type="search" id="t-q" placeholder="Search by name or code" aria-label="Search tests" autocomplete="off">
+    <input type="search" id="t-q" placeholder="Search by test, doctor or code" aria-label="Search tests and doctors" autocomplete="off">
     <select id="t-category" aria-label="Service type"><option value="">All service types</option></select>
     <select id="t-type" aria-label="Kind"><option value="">All kinds</option></select>
     <select id="t-sort" aria-label="Sort">

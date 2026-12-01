@@ -62,6 +62,14 @@ a.vendor-card, a.service-card { text-decoration: none; color: var(--ew-ink); tex
 .svc-item:focus-visible { outline: 3px solid var(--ew-navy); outline-offset: 2px; }
 .svc-item__body { flex: 1; min-width: 0; }
 .svc-item__name { display: block; line-height: 1.3; font-size: 1.0625rem; font-weight: 800; overflow-wrap: anywhere; }
+.svc-item__sub { margin: .2rem 0 0; color: var(--ew-muted); font-weight: 600; font-size: .9375rem; line-height: 1.4; }
+
+/* A consultation and the doctors inside it */
+.svc-group { display: flex; flex-direction: column; gap: .6rem; padding: .85rem; border-radius: var(--ew-radius); background: var(--ew-navy-50); }
+.svc-group__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .15rem .75rem; padding: .1rem .15rem; }
+.svc-group__head h3 { margin: 0; font-size: 1.0625rem; font-weight: 800; line-height: 1.3; overflow-wrap: anywhere; }
+.svc-group__head span { color: var(--ew-muted); font-weight: 700; font-size: .875rem; }
+.svc-group__head p { flex-basis: 100%; margin: 0; color: var(--ew-muted); font-weight: 600; font-size: .9375rem; }
 .svc-item__tags { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .5rem; }
 .svc-item__tags span { padding: .15rem .6rem; border-radius: 999px; background: var(--ew-surface); color: var(--ew-muted); border: 1px solid var(--ew-line); font-size: .8125rem; font-weight: 700; line-height: 1.4; white-space: nowrap; }
 .svc-item.is-selected .svc-item__tags span { border-color: transparent; }
@@ -204,7 +212,27 @@ a.vendor-card, a.service-card { text-decoration: none; color: var(--ew-ink); tex
   .pay-shell { max-width: 560px; margin: 0 auto; }
 }
 
+/* Optional GST claim: one quiet line that opens the two fields */
+.gst-claim { border-top: 1px solid var(--ew-line); padding-top: .9rem; }
+.gst-claim__toggle {
+  display: flex; align-items: center; gap: .65rem; width: 100%; padding: .7rem .8rem; text-align: left;
+  border: 1.5px dashed var(--ew-line); border-radius: 14px; background: transparent; color: var(--ew-muted);
+  font-weight: 600; font-size: .9375rem; transition: border-color .2s ease, background-color .2s ease;
+}
+.gst-claim__toggle:hover, .gst-claim__toggle:focus-visible { border-color: var(--ew-navy); background: var(--ew-navy-50); outline: 0; }
+.gst-claim__toggle > i:first-child { flex: none; font-size: 1.15rem; color: var(--ew-navy); }
+.gst-claim__toggle span { flex: 1; min-width: 0; }
+.gst-claim__toggle b { color: var(--ew-navy); font-weight: 800; }
+.gst-claim__chev { flex: none; transition: transform .2s ease; }
+.gst-claim__toggle[aria-expanded="true"] { border-style: solid; border-color: var(--ew-navy); background: var(--ew-navy-50); }
+.gst-claim__toggle[aria-expanded="true"] .gst-claim__chev { transform: rotate(180deg); }
+.gst-claim__fields { display: grid; gap: .9rem; margin-top: .9rem; }
+.gst-claim__fields .form-label { font-weight: 800; margin-bottom: .3rem; font-size: .9375rem; }
+.gst-claim__fields input { text-transform: uppercase; }
+.gst-claim__hint { margin: 0; color: var(--ew-muted); font-weight: 600; font-size: .875rem; }
+
 /* Components that set display must still honour the hidden attribute */
+.gst-claim__fields[hidden],
 .notice[hidden],
 .field-error[hidden],
 .panel[hidden] { display: none !important; }

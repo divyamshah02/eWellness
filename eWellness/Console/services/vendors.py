@@ -54,7 +54,8 @@ def _vendor_row(v):
 
 def listing(params):
     qs = Vendor.objects.annotate(
-        live_tests=Count('services', filter=Q(services__status=VendorService.STATUS_APPROVED, services__active=True), distinct=True),
+        live_tests=Count('services', filter=Q(services__status=VendorService.STATUS_APPROVED, services__active=True,
+                                              services__is_group=False), distinct=True),
         pending_tests=Count('services', filter=Q(services__status=VendorService.STATUS_PENDING), distinct=True),
         bookings=Count('appointments', distinct=True))
     for field, key in (('approval_status', 'approval'), ('category', 'category'), ('source', 'source'),
@@ -208,7 +209,13 @@ def review(actor, vendor_id, approve, reason=''):
 # ------------------------------------------------------------------ tests / services
 def _service_row(s):
     return {
-        'id': s.id, 'name': s.name, 'code': s.code, 'vendor_id': s.vendor_id, 'vendor': s.vendor.name,
+        'id': s.id, 'name': s.display_name, 'code': s.code, 'vendor_id': s.vendor_id, 'vendor': s.vendor.name,
+        'is_group': s.is_group, 'parent_id': s.parent_id,
+        'doctor': ({
+            'name': s.doctor_name or s.name, 'qualification': s.doctor_qualification,
+            'experience_years': s.doctor_experience_years, 'registration_no': s.doctor_registration_no,
+            'languages': s.doctor_languages,
+        } if s.parent_id else None),
         'type': s.service_type, 'type_label': s.get_service_type_display(),
         'category': s.service_category.name if s.service_category else '',
         'test_category': s.category.name if s.category else '',
@@ -220,7 +227,7 @@ def _service_row(s):
 
 
 def service_listing(params):
-    qs = VendorService.objects.select_related('vendor', 'service_category', 'category')
+    qs = VendorService.objects.select_related('vendor', 'service_category', 'category', 'parent')
     vendor_ids = common.csv_ints(params.get('vendor'))
     if vendor_ids:
         qs = qs.filter(vendor_id__in=vendor_ids)
@@ -246,7 +253,7 @@ def service_listing(params):
 
 def _get_service(service_id):
     try:
-        return VendorService.objects.select_related('vendor', 'service_category', 'category').get(pk=service_id)
+        return VendorService.objects.select_related('vendor', 'service_category', 'category', 'parent').get(pk=service_id)
     except VendorService.DoesNotExist:
         raise common.ServiceError("Test not found.", 404)
 

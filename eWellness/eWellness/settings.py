@@ -217,7 +217,7 @@ SITE_BASE_URL = env("SITE_BASE_URL", "https://divyam.pythonanywhere.com")
 # ---------------------------------------------------------------------------------------------
 EMAIL_BRAND = {
     'name': env("EMAIL_BRAND_NAME", "E-Wellness"),
-    'tagline': env("EMAIL_TAGLINE", "Lab tests and health check-ups at trusted partners"),
+    'tagline': env("EMAIL_TAGLINE", "Lab tests and health check-ups at trusted care centers"),
     'logo_url': env("EMAIL_LOGO_URL", ""),          # public https image, about 160px wide. Blank shows the name as text.
     'color': env("EMAIL_BRAND_COLOR", "#070F60"),   # header, buttons and headings
     # Footer
@@ -242,7 +242,7 @@ EMAIL_ARRIVE_EARLY_MINUTES = int(env("EMAIL_ARRIVE_EARLY_MINUTES", 10))
 EMAIL_REFUND_TIMELINE = env("EMAIL_REFUND_TIMELINE", "5 to 7 working days")
 EMAIL_BOOKING_TIPS = [                              # shown as "Before your visit" in the booking confirmation
     "Carry a government photo ID and this booking reference.",
-    "If your test needs preparation, such as fasting, confirm it with the partner before you go.",
+    "If your test needs preparation, such as fasting, confirm it with the care center before you go.",
 ]
 
 # Default receiver for: python manage.py send_test_emails  (you can also pass the address on the command line)

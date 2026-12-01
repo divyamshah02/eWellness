@@ -1,7 +1,7 @@
 {% extends 'layouts/app_shell.html' %}
 {% load static %}
 
-{% block title %}Nearby partners | E-Wellness{% endblock %}
+{% block title %}Nearby Care Centers | E-Wellness{% endblock %}
 {% block extra_css %}{{ block.super }}<link href="{% static 'css/ew-home.css' %}" rel="stylesheet"><link href="{% static 'css/ew-booking.css' %}" rel="stylesheet">{% endblock %}
 
 {% block content %}
@@ -11,8 +11,8 @@
   <header class="page-head">
     <a class="back-btn" href="{% url 'customer-home' %}" aria-label="Back to home"><i class="bi bi-arrow-left"></i></a>
     <div class="page-head__text">
-      <h1>Nearby partners</h1>
-      <p id="nearby-sub">Finding partners near you</p>
+      <h1>Nearby Care Centers</h1>
+      <p id="nearby-sub">Finding care centers near you</p>
     </div>
   </header>
 

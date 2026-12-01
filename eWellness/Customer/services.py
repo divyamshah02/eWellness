@@ -123,6 +123,19 @@ def serialize_vendor(vendor, origin=None):
     }
 
 
+def serialize_doctor(service):
+    """Doctor details and the consultation a doctor belongs to, or None for an ordinary test."""
+    if not service.parent_id:
+        return None
+    return {
+        'name': service.doctor_name or service.name, 'qualification': service.doctor_qualification,
+        'experience_years': service.doctor_experience_years, 'registration_no': service.doctor_registration_no,
+        'languages': service.doctor_languages, 'about': service.description,
+        'group_id': service.parent_id, 'group_name': service.parent.name,
+        'group_description': service.parent.description,
+    }
+
+
 def serialize_service(service, origin=None):
     vendor = service.vendor
     distance = None
@@ -134,7 +147,8 @@ def serialize_service(service, origin=None):
         discount = int(round((service.mrp - price) / service.mrp * 100))
     return {
         'id': service.id,
-        'name': service.name,
+        'name': service.display_name,
+        'doctor': serialize_doctor(service),
         'service_type': service.service_type,
         'service_type_label': service.get_service_type_display(),
         'vendor_id': vendor.id,
@@ -232,7 +246,8 @@ def customer_pending_approvals(user):
 # ---------------------------------------------------------------- queries
 
 def _live_vendors():
-    live_service = Q(services__status='approved', services__active=True)
+    live_service = Q(services__status='approved', services__active=True, services__is_group=False) & (
+        Q(services__parent__isnull=True) | Q(services__parent__status='approved', services__parent__active=True))
     return (
         Vendor.objects.filter(active=True, approval_status='approved')
         .exclude(latitude__isnull=True).exclude(longitude__isnull=True)
@@ -371,8 +386,8 @@ def build_overview(request):
 
     if vendors:
         services = (
-            VendorService.objects.filter(vendor__in=vendors, status='approved', active=True)
-            .select_related('vendor', 'service_category')
+            VendorService.objects.live().filter(vendor__in=vendors)
+            .select_related('vendor', 'service_category', 'parent')
             .order_by('-is_featured', 'display_order', 'customer_price')[:40]
         )
         distances = {v.id: haversine_km(origin[0], origin[1], float(v.latitude), float(v.longitude)) for v in vendors}
@@ -402,8 +417,10 @@ def search(request, query):
         ).order_by('display_order', 'name')[:5]
     )
     services = (
-        VendorService.objects.filter(status='approved', active=True, vendor__active=True, vendor__approval_status='approved', name__icontains=query)
-        .select_related('vendor', 'service_category').order_by('customer_price')[:20]
+        VendorService.objects.live()
+        .filter(vendor__active=True, vendor__approval_status='approved')
+        .filter(Q(name__icontains=query) | Q(doctor_name__icontains=query) | Q(parent__name__icontains=query))
+        .select_related('vendor', 'service_category', 'parent').order_by('customer_price')[:20]
     )
 
     results = []
@@ -415,9 +432,14 @@ def search(request, query):
         })
     for service in services:
         item = serialize_service(service, origin)
+        doctor = item['doctor']
+        # A doctor is found by name: the doctor leads, with the consultation and care center beneath.
+        title = doctor['name'] if doctor else item['name']
+        place = f"{item['vendor_name']} \u00b7 {item['area']}"
         results.append({
-            'type': 'service', 'id': item['id'], 'vendor_id': item['vendor_id'], 'title': item['name'],
-            'subtitle': f"{item['vendor_name']} \u00b7 {item['area']}", 'distance_km': item['distance_km'], 'price': item['price'],
+            'type': 'service', 'kind': 'doctor' if doctor else 'service', 'id': item['id'], 'vendor_id': item['vendor_id'],
+            'title': title, 'subtitle': f"{doctor['group_name']} \u00b7 {place}" if doctor else place,
+            'distance_km': item['distance_km'], 'price': item['price'],
         })
     if origin:
         results.sort(key=lambda r: (r['distance_km'] is None, r['distance_km'] or 0))

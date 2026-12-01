@@ -100,6 +100,7 @@ class RoleHomeView(RoleRequiredMixin, TemplateView):
         user = self.request.user
         context.update({
             'role_label': ROLE_LABELS[self.role],
+            'home_url': home_url_for(user),
             'page_title': 'Home',
             'nav_items': [
                 {'label': 'Home', 'icon': 'bi-house-door', 'icon_active': 'bi-house-door-fill',
@@ -123,7 +124,8 @@ def customer_nav(active):
 
 def customer_shell_context(active):
     """Shared shell context: the nav, plus a flag so the shell links Account to its page instead of opening a sheet."""
-    return {'nav_items': customer_nav(active), 'nav_has_account': True, 'account_url': reverse('customer-account')}
+    return {'nav_items': customer_nav(active), 'nav_has_account': True, 'nav_home_first': True,
+            'account_url': reverse('customer-account')}
 
 
 class CustomerHomeView(RoleHomeView):
@@ -154,13 +156,13 @@ class CustomerPageView(RoleHomeView):
 
 class CustomerNearbyView(CustomerPageView):
     template_name = 'pages/customer_nearby.html'
-    page_title = 'Nearby partners'
+    page_title = 'Nearby Care Centers'
     active_nav = 'nearby'
 
 
 class CustomerPartnerView(CustomerPageView):
     template_name = 'pages/customer_partner.html'
-    page_title = 'Partner'
+    page_title = 'Care Center'
     active_nav = 'nearby'
 
 
@@ -205,6 +207,7 @@ class PayLinkView(View):
         user = request.user
         context = {
             'role_label': ROLE_LABELS['customer'],
+            'home_url': home_url_for(user),
             'page_title': 'Payment',
             **customer_shell_context('bookings'),
             'display_name': user.full_name or user.contact_number,

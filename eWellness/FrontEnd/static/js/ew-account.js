@@ -28,7 +28,7 @@
       '<section class="panel mt-3"><h2>Shortcuts</h2><div class="link-list">' +
       '<a class="link-row" href="/customer/appointments/"><i class="bi bi-calendar2-check"></i><span>My appointments<small>Reschedule or view details</small></span><i class="bi bi-chevron-right"></i></a>' +
       '<a class="link-row" href="/customer/events/"><i class="bi bi-calendar-event"></i><span>Wellness events<small>Camps and webinars</small></span><i class="bi bi-chevron-right"></i></a>' +
-      '<a class="link-row" href="/customer/nearby/"><i class="bi bi-geo-alt"></i><span>Nearby partners<small>Labs, clinics and hospitals</small></span><i class="bi bi-chevron-right"></i></a>' +
+      '<a class="link-row" href="/customer/nearby/"><i class="bi bi-geo-alt"></i><span>Nearby care centers<small>Labs, clinics and hospitals</small></span><i class="bi bi-chevron-right"></i></a>' +
       '</div></section>' +
 
       '<section class="panel"><h2>Edit profile</h2><form id="profile-form" class="form-grid" novalidate>' +

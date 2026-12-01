@@ -127,7 +127,7 @@ class Command(BaseCommand):
         result = []
         for vendor in Vendor.objects.filter(active=True, approval_status=Vendor.APPROVAL_APPROVED, user__isnull=False):
             groups = {}
-            for service in VendorService.objects.filter(vendor=vendor, active=True, status=VendorService.STATUS_APPROVED):
+            for service in VendorService.objects.live().filter(vendor=vendor):
                 groups.setdefault(service.service_category_id, []).append(service)
             if groups:
                 result.append((vendor, list(groups.values())))

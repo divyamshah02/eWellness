@@ -46,8 +46,23 @@ class MasterTest(BaseModel):
         return self.name
 
 
+class VendorServiceQuerySet(models.QuerySet):
+    def live(self):
+        """What a customer can see and book: approved and active, never a doctor group itself,
+        and a doctor only while the consultation they belong to is live too."""
+        return self.filter(status='approved', active=True, is_group=False).filter(
+            models.Q(parent__isnull=True) | models.Q(parent__status='approved', parent__active=True))
+
+    def live_groups(self):
+        return self.filter(status='approved', active=True, is_group=True)
+
+
 class VendorService(BaseModel):
     """A test / check-up / package a vendor offers, with its price. This is what customers book.
+
+    A consultation can also be a group (`is_group`), for example "Cardiologist Consultation". The group
+    has no price. Each doctor in it is a child service (`parent` set) with their own MRP, rate and GST,
+    approved and booked exactly like a test. Doctors are details on a service, never separate accounts.
 
     Live data (what customers see) is always the main fields while status is 'approved'.
     When a vendor edits an already approved service and auto approve is OFF, the new values are
@@ -98,6 +113,19 @@ class VendorService(BaseModel):
     master_test = models.ForeignKey(MasterTest, null=True, blank=True, on_delete=models.SET_NULL, related_name='vendor_services')
 
     service_type = models.CharField(max_length=20, choices=TYPE_CHOICES, default=TYPE_TEST, db_index=True)
+
+    # --- Consultation groups and the doctors inside them ---
+    is_group = models.BooleanField(
+        default=False, help_text="A consultation that lists doctors. It has no price, each doctor is priced.")
+    parent = models.ForeignKey(
+        'self', null=True, blank=True, on_delete=models.CASCADE, related_name='doctors',
+        help_text="Set on a doctor: the consultation group this doctor belongs to.")
+    doctor_name = models.CharField(max_length=150, blank=True)
+    doctor_qualification = models.CharField(max_length=200, blank=True)
+    doctor_experience_years = models.PositiveSmallIntegerField(null=True, blank=True)
+    doctor_registration_no = models.CharField(max_length=60, blank=True)
+    doctor_languages = models.CharField(max_length=200, blank=True)
+
     name = models.CharField(max_length=250, db_index=True)
     code = models.CharField(max_length=60, blank=True, help_text="Vendor's own test code")
     external_id = models.CharField(max_length=100, blank=True, help_text="Id in the vendor's / partner's system")
@@ -142,6 +170,8 @@ class VendorService(BaseModel):
     is_featured = models.BooleanField(default=False)
     display_order = models.PositiveIntegerField(default=0)
 
+    objects = VendorServiceQuerySet.as_manager()
+
     class Meta:
         ordering = ['display_order', 'name']
         indexes = [
@@ -178,6 +208,17 @@ class VendorService(BaseModel):
         if update_fields is not None and 'mrp' in update_fields:
             kwargs['update_fields'] = set(update_fields) | {'customer_price'}
         super().save(*args, **kwargs)
+
+    @property
+    def is_doctor(self):
+        return self.parent_id is not None
+
+    @property
+    def display_name(self):
+        """What customers, bookings and invoices show. A doctor reads "Cardiologist Consultation - Dr. Meera Shah"."""
+        if self.parent_id:
+            return f"{self.parent.name} - {self.doctor_name or self.name}"
+        return self.name
 
     @property
     def is_live(self):

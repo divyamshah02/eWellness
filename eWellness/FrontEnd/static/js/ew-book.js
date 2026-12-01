@@ -16,7 +16,9 @@
     sub: $('book-sub'), back: $('book-back'), summary: $('book-summary'), action: $('book-action'), barTotal: $('bar-total'),
     name: $('p-name'), age: $('p-age'), mobile: $('p-mobile'), notes: $('p-notes'), error: $('step-2-error'),
     review: $('review-list'), fasting: $('review-fasting'),
+    gstToggle: $('gst-toggle'), gstFields: $('gst-fields'), gstNumber: $('g-number'), gstAddress: $('g-address'),
   };
+  const GSTIN = /^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z\d]Z[A-Z\d]$/;
   const panels = { 1: $('step-1'), 2: $('step-2'), 3: $('step-3') };
   const stepItems = document.querySelectorAll('.stepper__item');
   const ACTION_LABEL = { 1: 'Continue', 2: 'Continue', 3: 'Confirm & get payment link' };
@@ -38,12 +40,28 @@
     };
   }
 
+  // A closed GST section means no claim, whatever was typed before it was closed.
+  function gstClaim() {
+    if (el.gstFields.hidden) return null;
+    const number = el.gstNumber.value.trim().toUpperCase();
+    const address = el.gstAddress.value.trim();
+    return number || address ? { number: number, address: address } : null;
+  }
+
+  function gstError() {
+    const g = gstClaim();
+    if (!g) return '';
+    if (!GSTIN.test(g.number)) return 'Enter a valid 15 character GST number.';
+    if (g.address.length < 8) return 'Enter the address registered with this GST number.';
+    return '';
+  }
+
   function patientError() {
     const p = patient();
     if (p.name.length < 2) return 'Enter the patient name.';
     if (p.age != null && (isNaN(p.age) || p.age < 0 || p.age > 120)) return 'Enter a valid age.';
     if (p.mobile && !/^\+?\d{10,14}$/.test(p.mobile)) return 'Enter a valid mobile number.';
-    return '';
+    return gstError();
   }
 
   function stepValid() {
@@ -80,12 +98,14 @@
   function renderReview() {
     const p = patient();
     const rows = [
-      ['bi-hospital', 'Partner', state.vendor ? state.vendor.name : ''],
+      ['bi-hospital', 'Care center', state.vendor ? state.vendor.name : ''],
       ['bi-calendar-check', 'Date and time', formatDate(picker.state.date) + ', ' + picker.state.label],
       ['bi-person', 'Patient', p.name + (p.age != null ? ', ' + p.age + ' yrs' : '') + (p.gender ? ', ' + p.gender : '')],
     ];
     if (p.mobile) rows.push(['bi-telephone', 'Mobile', p.mobile]);
     if (p.notes) rows.push(['bi-chat-left-text', 'Notes', p.notes]);
+    const g = gstClaim();
+    if (g) rows.push(['bi-receipt', 'GST invoice', g.number + ', ' + g.address]);
     el.review.innerHTML = rows.map(function (r) {
       return '<div class="detail-row"><i class="bi ' + r[0] + '"></i><div><small>' + r[1] + '</small><strong>' + esc(r[2]) + '</strong></div></div>';
     }).join('');
@@ -121,11 +141,13 @@
     updateAction();
     EW.setBusy(el.action, true, 'Reserving your slot');
     const p = patient();
+    const g = gstClaim();
     const res = await EW.api(root.dataset.createUrl, {
       method: 'POST',
       data: {
         vendor_id: Number(root.dataset.vendorId), service_ids: ids, date: picker.state.date, time: picker.state.time,
         patient_name: p.name, patient_age: p.age, patient_gender: p.gender, patient_mobile: p.mobile, notes: p.notes,
+        gst_number: g ? g.number : '', gst_address: g ? g.address : '',
       },
     });
     if (res.success) {
@@ -176,13 +198,23 @@
     this.querySelectorAll('button').forEach(function (b) { b.classList.toggle('is-active', b.dataset.gender === state.gender); });
   });
 
-  [el.name, el.age, el.mobile].forEach(function (input) {
+  [el.name, el.age, el.mobile, el.gstNumber, el.gstAddress].forEach(function (input) {
     input.addEventListener('input', function () {
+      if (input === el.gstNumber) input.value = input.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
       const message = patientError();
       el.error.hidden = !message || !input.value;
       el.error.textContent = message;
       updateAction();
     });
+  });
+
+  el.gstToggle.addEventListener('click', function () {
+    const open = el.gstFields.hidden;
+    el.gstFields.hidden = !open;
+    el.gstToggle.setAttribute('aria-expanded', String(open));
+    if (open) el.gstNumber.focus();
+    else el.error.hidden = true;
+    updateAction();
   });
 
   async function init() {

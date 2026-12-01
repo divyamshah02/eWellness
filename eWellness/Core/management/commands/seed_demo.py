@@ -25,8 +25,8 @@ SERVICE_CATEGORIES = [
     ('dc-test', 'Diagnostic Tests', 'Blood, radiology and full-body health check-ups', 'bi-droplet-half', True, 1),
     ('dental-checkup', 'Dental Check-up', 'Cleaning, scaling and oral health screening', 'bi-emoji-smile', True, 2),
     ('eye-checkup', 'Eye Check-up', 'Vision tests and retina screening', 'bi-eye', True, 3),
-    ('opd', 'Doctor Consultation', 'OPD visits with general and specialist doctors', 'bi-heart-pulse', True, 4),
-    ('ipd', 'Hospital (IPD) Info', 'Find hospitals, beds and cashless facilities', 'bi-hospital', False, 5),
+    ('opd', 'Doctor Consultation (OPD)', 'OPD visits with general and specialist doctors', 'bi-heart-pulse', True, 4),
+    ('ipd', 'Hospitalization', 'Find hospitals, beds and cashless facilities', 'bi-hospital', False, 5),
 ]
 
 # (name, code, test category, type, test price before GST (what the customer pays), mrp factor, fasting, sample, tat hours, home collection, gst%)
@@ -53,6 +53,26 @@ OPD_SERVICES = [
     ('Orthopedic Consultation', 'OPD-ORTH', 'Consultations', 'consultation', 800, 1.4, False, '', None, False, 0),
     ('Dermatologist Consultation', 'OPD-DERM', 'Consultations', 'consultation', 700, 1.4, False, '', None, False, 0),
 ]
+# Consultations that list doctors. (name, qualification, years of experience, languages, rate factor, about)
+# The factor scales the consultation's base rate so doctors in one group are priced differently.
+OPD_DOCTORS = {
+    'OPD-CARD': [
+        ('Dr. Meera Shah', 'MD, DM Cardiology', 18, 'English, Hindi, Gujarati', 1.0, 'Interventional cardiology, heart failure and preventive cardiac care.'),
+        ('Dr. Rohan Kapadia', 'MD, DNB Cardiology', 11, 'English, Hindi', 0.8, 'Hypertension, rhythm disorders and cardiac rehabilitation.'),
+    ],
+    'OPD-PED': [
+        ('Dr. Anita Desai', 'MD Pediatrics', 14, 'English, Hindi, Gujarati', 1.0, 'Newborn and child health, vaccinations and growth monitoring.'),
+        ('Dr. Imran Qureshi', 'DCH, DNB Pediatrics', 9, 'English, Hindi, Urdu', 0.8, 'Childhood infections, allergies and asthma.'),
+    ],
+    'OPD-ORTH': [
+        ('Dr. Vikram Patel', 'MS Orthopedics', 20, 'English, Hindi, Gujarati', 1.0, 'Joint replacement, sports injuries and arthroscopy.'),
+        ('Dr. Nisha Trivedi', 'DNB Orthopedics', 8, 'English, Gujarati', 0.8, 'Fractures, spine and back pain management.'),
+    ],
+    'OPD-DERM': [
+        ('Dr. Kavita Joshi', 'MD Dermatology', 13, 'English, Hindi, Gujarati', 1.0, 'Acne, pigmentation, hair loss and skin allergies.'),
+        ('Dr. Arjun Mehta', 'MD, DVL', 7, 'English, Hindi', 0.8, 'Eczema, psoriasis and cosmetic dermatology.'),
+    ],
+}
 DENTAL_SERVICES = [
     ('Dental Check-up & Consultation', 'DEN-CHK', 'Dental', 'checkup', 300, 1.6, False, '', None, False, 0),
     ('Teeth Cleaning & Scaling', 'DEN-SCALE', 'Dental', 'checkup', 800, 1.6, False, '', None, False, 0),
@@ -216,23 +236,48 @@ class Command(BaseCommand):
                 customer_price = self._round_to_50(Decimal(base) * Decimal(str(multiplier)))
                 vendor_price = (customer_price * VENDOR_SHARE).quantize(Decimal('1'), rounding=ROUND_HALF_UP)
                 mrp = customer_price
-                VendorService.objects.update_or_create(
-                    vendor=vendor, code=code,
-                    defaults={
-                        'service_category': categories[category_code], 'category': self._test_category(cache, group),
-                        'service_type': kind, 'name': name, 'status': VendorService.STATUS_APPROVED, 'active': True,
-                        'submitted_via': VendorService.SOURCE_STAFF, 'description': f'{name} at {vendor.name}.',
-                        'fasting_required': fasting, 'sample_type': sample, 'report_tat_hours': tat,
-                        'home_collection_available': home and vendor.category == 'diagnostic_centre',
-                        'preparation_instructions': '8-12 hours fasting required. Water is allowed.' if fasting else '',
-                        'mrp': mrp, 'vendor_price': vendor_price, 'markup_type': VendorService.MARKUP_NONE,
-                        'markup_value': Decimal('0'), 'customer_price': customer_price,
-                        'gst_percent': Decimal(gst) or GST_PERCENT, 'price_includes_gst': False,
-                        'is_featured': kind == 'package' or code in ('CBC', 'EYE-COMP', 'DEN-CHK', 'OPD-GP'),
-                        'display_order': order,
-                    })
+                defaults = {
+                    'service_category': categories[category_code], 'category': self._test_category(cache, group),
+                    'service_type': kind, 'name': name, 'status': VendorService.STATUS_APPROVED, 'active': True,
+                    'submitted_via': VendorService.SOURCE_STAFF, 'description': f'{name} at {vendor.name}.',
+                    'fasting_required': fasting, 'sample_type': sample, 'report_tat_hours': tat,
+                    'home_collection_available': home and vendor.category == 'diagnostic_centre',
+                    'preparation_instructions': '8-12 hours fasting required. Water is allowed.' if fasting else '',
+                    'mrp': mrp, 'vendor_price': vendor_price, 'markup_type': VendorService.MARKUP_NONE,
+                    'markup_value': Decimal('0'), 'customer_price': customer_price,
+                    'gst_percent': Decimal(gst) or GST_PERCENT, 'price_includes_gst': False,
+                    'is_featured': kind == 'package' or code in ('CBC', 'EYE-COMP', 'DEN-CHK', 'OPD-GP'),
+                    'display_order': order, 'is_group': code in OPD_DOCTORS, 'parent': None,
+                }
+                if defaults['is_group']:
+                    defaults.update(mrp=Decimal('0'), vendor_price=Decimal('0'), customer_price=Decimal('0'), is_featured=False,
+                                    description=f'Choose the doctor you want to see at {vendor.name}.')
+                service, _ = VendorService.objects.update_or_create(vendor=vendor, code=code, defaults=defaults)
                 created += 1
+                if service.is_group:
+                    created += self._doctors(vendor, service, code, base, multiplier)
         return created
+
+    def _doctors(self, vendor, group, group_code, base, multiplier):
+        """Each doctor is a service of their own under the consultation, with their own MRP and vendor rate."""
+        count = 0
+        for number, (name, qualification, years, languages, factor, about) in enumerate(OPD_DOCTORS[group_code], start=1):
+            customer_price = self._round_to_50(Decimal(base) * Decimal(str(multiplier)) * Decimal(str(factor)))
+            vendor_price = (customer_price * VENDOR_SHARE).quantize(Decimal('1'), rounding=ROUND_HALF_UP)
+            VendorService.objects.update_or_create(
+                vendor=vendor, code=f'{group_code}-D{number}',
+                defaults={
+                    'parent': group, 'is_group': False, 'service_category': group.service_category, 'category': group.category,
+                    'service_type': 'consultation', 'name': name, 'doctor_name': name, 'doctor_qualification': qualification,
+                    'doctor_experience_years': years, 'doctor_registration_no': f'GMC-{vendor.id:03d}{number:02d}{years:02d}',
+                    'doctor_languages': languages, 'description': about, 'status': VendorService.STATUS_APPROVED,
+                    'active': True, 'submitted_via': VendorService.SOURCE_STAFF, 'duration_minutes': 15,
+                    'mrp': customer_price, 'vendor_price': vendor_price, 'markup_type': VendorService.MARKUP_NONE,
+                    'markup_value': Decimal('0'), 'customer_price': customer_price, 'gst_percent': GST_PERCENT,
+                    'price_includes_gst': False, 'display_order': number,
+                })
+            count += 1
+        return count
 
     def _events(self):
         now = timezone.now()

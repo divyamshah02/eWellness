@@ -33,15 +33,22 @@ def _short(value, size=40):
 
 def _test_entry(s):
     is_new = s.status == VendorService.STATUS_PENDING
-    if is_new:
+    if is_new and s.is_group:
+        detail = 'Consultation with doctors. Each doctor is priced and approved separately'
+    elif is_new:
         detail = f"MRP {_short(s.mrp)} and vendor rate {_short(s.vendor_price)}, before GST"
+        if s.parent_id:
+            about = ', '.join(p for p in (s.doctor_qualification,
+                                          f"{s.doctor_experience_years} yrs" if s.doctor_experience_years else '') if p)
+            detail = f"{about + '. ' if about else ''}{detail}"
     else:
         changes = [f"{PRICE_LABELS.get(k, k.replace('_', ' '))}: {_short(getattr(s, k, ''))} to {_short(v)}"
                    for k, v in s.pending_changes.items() if k != 'customer_price']
         detail = '; '.join(changes)
     return {
-        'kind': 'test', 'id': s.id, 'title': s.name, 'subtitle': s.vendor.name,
-        'tag': 'New test' if is_new else 'Edit to a live test', 'detail': detail,
+        'kind': 'test', 'id': s.id, 'title': s.display_name, 'subtitle': s.vendor.name,
+        'tag': ('New doctor' if s.parent_id else 'New consultation' if s.is_group else 'New test') if is_new
+        else 'Edit to a live test', 'detail': detail,
         'at': s.pending_changes_at or s.updated_at,
     }
 
@@ -68,7 +75,7 @@ def _batch_entry(b):
 def pending_queue(limit=10):
     """Newest first mix of everything waiting for a decision, shown on the dashboard."""
     tests = (VendorService.objects.filter(Q(status=VendorService.STATUS_PENDING) | ~Q(pending_changes={}))
-             .select_related('vendor').order_by('-updated_at')[:limit])
+             .select_related('vendor', 'parent').order_by('-updated_at')[:limit])
     new_vendors = Vendor.objects.filter(approval_status=Vendor.APPROVAL_PENDING).order_by('-created_at')[:limit]
     batches = (DataSyncBatch.objects.filter(status=DataSyncBatch.STATUS_PENDING)
                .select_related('token', 'submitted_by').order_by('-created_at')[:limit])

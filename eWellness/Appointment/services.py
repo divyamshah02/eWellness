@@ -35,13 +35,13 @@ DEFAULT_HOURS = {
 def _live_vendor(vendor_id):
     vendor = Vendor.objects.filter(pk=vendor_id, active=True, approval_status='approved').first()
     if not vendor:
-        raise ServiceError('This partner is not available right now.', 404)
+        raise ServiceError('This care center is not available right now.', 404)
     return vendor
 
 
 def _live_services(vendor):
-    return VendorService.objects.filter(vendor=vendor, status='approved', active=True).select_related(
-        'vendor', 'service_category', 'category')
+    return VendorService.objects.live().filter(vendor=vendor).select_related(
+        'vendor', 'service_category', 'category', 'parent')
 
 
 def _category_chips():
@@ -63,7 +63,8 @@ def browse_vendors(request, query='', category_code=''):
     query = (query or '').strip().lower()
     if query:
         matching_ids = set(
-            VendorService.objects.filter(status='approved', active=True, name__icontains=query)
+            VendorService.objects.live()
+            .filter(Q(name__icontains=query) | Q(doctor_name__icontains=query) | Q(parent__name__icontains=query))
             .values_list('vendor_id', flat=True))
         vendors = [
             v for v in vendors
@@ -85,7 +86,9 @@ def vendor_detail(request, vendor_id, query='', type_filter=''):
 
     services = _live_services(vendor)
     if query:
-        services = services.filter(Q(name__icontains=query) | Q(description__icontains=query))
+        services = services.filter(
+            Q(name__icontains=query) | Q(description__icontains=query) | Q(doctor_name__icontains=query)
+            | Q(parent__name__icontains=query))
     if type_filter:
         services = services.filter(service_type=type_filter)
     services = services.order_by('-is_featured', 'display_order', 'name')
@@ -143,7 +146,7 @@ def build_quote(vendor, service_ids):
     for service in services:
         base, gst, payable = service.base_amount, service.gst_amount, service.payable_amount
         lines.append({
-            'service': service, 'id': service.id, 'name': service.name, 'vendor_price': Decimal(service.vendor_price),
+            'service': service, 'id': service.id, 'name': service.display_name, 'vendor_price': Decimal(service.vendor_price),
             'base': base, 'gst_percent': service.gst_percent, 'gst': gst, 'total': payable,
             'markup': base - Decimal(service.vendor_price),
             'duration': service.duration_minutes, 'fasting': service.fasting_required,
@@ -329,6 +332,7 @@ def create_booking(user, data, booked_by=None, source=None, hold_minutes=None):
         booking_source=source or Appointment.SOURCE_CUSTOMER,
         patient_name=data['patient_name'], patient_age=data.get('patient_age'), patient_gender=data.get('patient_gender', ''),
         patient_mobile=data.get('patient_mobile') or user.contact_number, customer_notes=data.get('notes', ''),
+        customer_gst_number=data.get('gst_number', ''), customer_gst_address=data.get('gst_address', ''),
         scheduled_date=day, start_time=start_t, end_time=end_t,
         base_amount=money(totals['base']), gst_amount=money(totals['gst']), total_amount=money(totals['total']),
         vendor_payable_amount=money(totals['vendor']), markup_amount=money(totals['base'] - totals['vendor_taxable']),
@@ -441,6 +445,8 @@ def serialize_appointment_detail(appointment):
             'gender': appointment.patient_gender, 'mobile': appointment.patient_mobile,
         },
         'notes': appointment.customer_notes,
+        'gst_claim': ({'number': appointment.customer_gst_number, 'address': appointment.customer_gst_address}
+                      if appointment.customer_gst_number else None),
         'date': appointment.scheduled_date.isoformat(),
         'date_label': appointment.scheduled_date.strftime('%A, %d %B %Y'),
         'time': appointment.start_time.strftime('%I:%M %p').lstrip('0'),
@@ -539,8 +545,8 @@ def request_reschedule(user, appointment, day, start_t, reason='', counter=False
     appointment.status = Appointment.STATUS_RESCHEDULE_PENDING
     appointment.save()
     _log_status(appointment, previous, appointment.status, user,
-                f'Customer suggested {day:%d %b} {start_t:%I:%M %p} instead, waiting for the partner' if counter
-                else f'Customer asked for {day:%d %b} {start_t:%I:%M %p}, waiting for the partner')
+                f'Customer suggested {day:%d %b} {start_t:%I:%M %p} instead, waiting for the care center' if counter
+                else f'Customer asked for {day:%d %b} {start_t:%I:%M %p}, waiting for the care center')
     from Notification import services as notification_services
     notification_services.reschedule_requested(appointment, proposal)
     return appointment
@@ -614,9 +620,9 @@ def respond_reschedule(user, appointment, accept):
         raise ServiceError('The original time is no longer available. Accept the new time or suggest another one.')
     if request_row.requested_by_role != 'vendor':
         if accept:
-            raise ServiceError('This request is waiting for the partner to approve it.')
+            raise ServiceError('This request is waiting for the care center to approve it.')
         if request_row.is_counter:
-            raise ServiceError('The original time is no longer available, so this request cannot be withdrawn. Please wait for the partner.')
+            raise ServiceError('The original time is no longer available, so this request cannot be withdrawn. Please wait for the care center.')
         request_row.status = RescheduleRequest.STATUS_EXPIRED
         request_row.responded_at = timezone.now()
         request_row.save()

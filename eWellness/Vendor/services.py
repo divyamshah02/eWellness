@@ -7,7 +7,7 @@ from django.db.models import Q, Sum
 from django.utils import timezone
 
 from Appointment import services as appt
-from Appointment.models import Appointment, RescheduleRequest, SlotBlock, VendorAvailability, WEEKDAY_CHOICES
+from Appointment.models import Appointment, AppointmentItem, RescheduleRequest, SlotBlock, VendorAvailability, WEEKDAY_CHOICES
 from Catalog.models import TestCategory, VendorService, VendorServicePriceHistory
 from Core.models import ActivityLog, PlatformSetting
 from Finance.models import VendorPayout
@@ -503,9 +503,22 @@ def build_dashboard(vendor):
 
 # ------------------------------------------------------------------ tests / services
 
+def doctor_info(s):
+    """The doctor details carried by a child service, or None for an ordinary test or a group."""
+    if not s.parent_id:
+        return None
+    return {
+        'name': s.doctor_name or s.name, 'qualification': s.doctor_qualification,
+        'experience_years': s.doctor_experience_years, 'registration_no': s.doctor_registration_no,
+        'languages': s.doctor_languages,
+    }
+
+
 def _service_row(s):
     pending = s.pending_changes or {}
     return {
+        'is_group': s.is_group, 'parent_id': s.parent_id, 'parent_name': s.parent.name if s.parent_id else '',
+        'doctor': doctor_info(s), 'display_name': s.display_name,
         'id': s.id, 'name': s.name, 'code': s.code, 'service_type': s.service_type,
         'service_type_label': s.get_service_type_display(),
         'service_category': {'id': s.service_category_id, 'name': s.service_category.name},
@@ -537,11 +550,13 @@ def service_options(vendor):
 
 
 def list_services(vendor, params):
-    queryset = VendorService.objects.filter(vendor=vendor).select_related('service_category', 'category')
+    queryset = VendorService.objects.filter(vendor=vendor).select_related('service_category', 'category', 'parent')
     base = queryset
     query = (params.get('q') or '').strip()
     if query:
-        queryset = queryset.filter(Q(name__icontains=query) | Q(code__icontains=query))
+        queryset = queryset.filter(
+            Q(name__icontains=query) | Q(code__icontains=query) | Q(doctor_name__icontains=query)
+            | Q(parent__name__icontains=query))
     status = params.get('status')
     if status == 'changes':
         queryset = queryset.exclude(pending_changes={})
@@ -556,7 +571,17 @@ def list_services(vendor, params):
     ordering = {
         'name': 'name', 'price_low': 'vendor_price', 'price_high': '-vendor_price', 'recent': '-updated_at',
     }.get(params.get('sort'), 'name')
-    rows, meta = _page(queryset.order_by(ordering), params)
+    # A doctor is shown inside their consultation, so the page is made of top level rows. A consultation
+    # appears when it matches or when one of its doctors does, and always carries all of its doctors.
+    matched = queryset
+    top_ids = set(matched.filter(parent__isnull=True).values_list('id', flat=True))
+    top_ids |= set(matched.filter(parent__isnull=False).values_list('parent_id', flat=True))
+    rows, meta = _page(base.filter(id__in=top_ids).order_by(ordering), params)
+    doctors_by_group = {}
+    group_ids = [s.id for s in rows if s.is_group]
+    if group_ids:
+        for doctor in base.filter(parent_id__in=group_ids).order_by('doctor_name', 'name'):
+            doctors_by_group.setdefault(doctor.parent_id, []).append(doctor)
     counts = {
         'all': base.count(),
         'approved': base.filter(status='approved', active=True).count(),
@@ -565,11 +590,18 @@ def list_services(vendor, params):
         'changes': base.exclude(pending_changes={}).count(),
         'inactive': base.filter(active=False).count(),
     }
-    return {'services': [_service_row(s) for s in rows], 'counts': counts, **meta}
+    services = []
+    for s in rows:
+        row = _service_row(s)
+        if s.is_group:
+            row['doctors'] = [_service_row(d) for d in doctors_by_group.get(s.id, [])]
+        services.append(row)
+    return {'services': services, 'counts': counts, **meta}
 
 
 def get_service(vendor, service_id):
-    service = VendorService.objects.filter(pk=service_id, vendor=vendor).select_related('service_category', 'category').first()
+    service = VendorService.objects.filter(pk=service_id, vendor=vendor).select_related(
+        'service_category', 'category', 'parent').first()
     if not service:
         raise ServiceError('Test not found.', 404)
     return service
@@ -595,12 +627,34 @@ def _record_price(service, old_vendor, old_customer, user, reason):
             changed_by=user, reason=reason)
 
 
+def _own_group(vendor, group_id):
+    group = VendorService.objects.filter(
+        pk=group_id, vendor=vendor, is_group=True, parent__isnull=True).select_related('service_category', 'category').first()
+    if not group:
+        raise ServiceError('Choose one of your consultations to add this doctor to.')
+    return group
+
+
+def _doctor_fields(data):
+    return {
+        'doctor_name': data['doctor_name'].strip(), 'doctor_qualification': data['doctor_qualification'].strip(),
+        'doctor_experience_years': data['doctor_experience_years'],
+        'doctor_registration_no': data['doctor_registration_no'].strip(),
+        'doctor_languages': data['doctor_languages'].strip(),
+    }
+
+
 @transaction.atomic
 def create_service(user, vendor, data):
-    category, test_category = _validated_categories(vendor, data)
+    parent = _own_group(vendor, data['parent_id']) if data['parent_id'] else None
+    if parent:
+        category, test_category = parent.service_category, parent.category
+    else:
+        category, test_category = _validated_categories(vendor, data)
     config = PlatformSetting.get_solo()
     service = VendorService(
         vendor=vendor, service_category=category, category=test_category, name=data['name'].strip(),
+        parent=parent, is_group=data['is_group'], **(_doctor_fields(data) if parent else {}),
         service_type=data['service_type'], code=data['code'], description=data['description'],
         includes=[i.strip() for i in data['includes'] if i.strip()],
         preparation_instructions=data['preparation_instructions'], sample_type=data['sample_type'],
@@ -617,8 +671,21 @@ def create_service(user, vendor, data):
 
 @transaction.atomic
 def update_service(user, vendor, service, data):
-    category, test_category = _validated_categories(vendor, data)
+    if service.parent_id and not data['parent_id']:
+        raise ServiceError('A doctor always belongs to a consultation.')
+    if service.parent_id and data['parent_id'] != service.parent_id:
+        raise ServiceError('A doctor cannot be moved to another consultation. Add them there instead.')
+    if service.is_group != data['is_group']:
+        raise ServiceError('A consultation cannot be turned into a test, or the other way round.')
     config = PlatformSetting.get_solo()
+
+    if service.parent_id:
+        category, test_category = service.service_category, service.category
+        for field, value in _doctor_fields(data).items():
+            if field != 'doctor_name':
+                setattr(service, field, value)
+    else:
+        category, test_category = _validated_categories(vendor, data)
 
     service.service_category, service.category = category, test_category
     service.service_type, service.code = data['service_type'], data['code']
@@ -632,6 +699,8 @@ def update_service(user, vendor, service, data):
         'name': data['name'].strip(), 'mrp': data['mrp'], 'vendor_price': data['vendor_price'],
         'gst_percent': data['gst_percent'], 'price_includes_gst': data['price_includes_gst'],
     }
+    if service.parent_id:
+        incoming['doctor_name'] = data['doctor_name'].strip()
     changed = {k: v for k, v in incoming.items() if getattr(service, k) != v}
     hold_for_review = service.status == VendorService.STATUS_APPROVED and not config.auto_approve_vendor_data and changed
 
@@ -651,6 +720,8 @@ def update_service(user, vendor, service, data):
             service.rejection_reason = ''
         note = 'updated'
     service.save()
+    if service.is_group:
+        service.doctors.update(service_category=category, category=test_category)
     if not hold_for_review:
         _record_price(service, old_vendor, old_customer, user, 'Edited from the partner portal')
     _log(user, 'service_updated', 'VendorService', service.pk, f'{service.name} {note}')
@@ -675,7 +746,9 @@ def set_service_active(user, service, active):
 @transaction.atomic
 def delete_service(user, service):
     name = service.name
-    if service.appointment_items.exists():
+    booked = service.appointment_items.exists() or (
+        service.is_group and AppointmentItem.objects.filter(service__parent=service).exists())
+    if booked:
         service.active = False
         service.save(update_fields=['active', 'updated_at'])
         _log(user, 'service_deactivated', 'VendorService', service.pk, f'{name} deactivated (has bookings)')

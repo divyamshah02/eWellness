@@ -172,6 +172,11 @@
       d.cancelled_at ? ['Cancelled at', C.dateTime(d.cancelled_at)] : null, d.cancellation_reason ? ['Cancel reason', d.cancellation_reason] : null,
     ]);
     if (d.customer_notes) h += '<div class="c-note"><b>Customer note:</b> ' + esc(d.customer_notes) + '</div>';
+    if (d.gst_number) {
+      h += '<h3 class="c-section">GST invoice details</h3>' + C.dl([
+        ['GST number', d.gst_number], ['GST address', d.gst_address],
+      ]) + '<div class="c-note">The customer asked for the GST invoice in this name to claim input tax credit.</div>';
+    }
     if (d.vendor_remarks) h += '<div class="c-note"><b>Vendor remark:</b> ' + esc(d.vendor_remarks) + '</div>';
 
     h += '<h3 class="c-section">Tests booked</h3>' + C.table([

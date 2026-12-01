@@ -66,7 +66,7 @@
             '<strong>' + esc(a.service_category) + ' at ' + esc(a.vendor_name) + '</strong>' +
             '<span class="meta">' + esc(a.patient_name) + ' &middot; ' + esc(a.reference) + '</span>' +
           '</a>' +
-          '<p class="approval-card__note">The partner is not available at your original time and proposed a new one.</p>' +
+          '<p class="approval-card__note">The care center is not available at your original time and proposed a new one.</p>' +
           '<dl class="approval-card__times">' +
             '<div><dt>Current</dt><dd class="is-old">' + esc(a.old_label) + '</dd></div>' +
             '<div><dt>Proposed</dt><dd class="is-new">' + esc(a.new_label) + '</dd></div>' +
@@ -135,7 +135,7 @@
     if (!data.vendors.length) {
       el.nearbyMeta.textContent = '';
       el.vendors.className = '';
-      el.vendors.innerHTML = emptyState('bi-search', 'No partners within ' + data.radius_km + ' km of this location yet.', true);
+      el.vendors.innerHTML = emptyState('bi-search', 'No care centers within ' + data.radius_km + ' km of this location yet.', true);
       return;
     }
     el.nearbyMeta.textContent = 'Within ' + data.radius_km + ' km';
@@ -150,7 +150,7 @@
           '<h3>' + esc(v.name) + '</h3>' +
           '<p class="vendor-card__area">' + esc(v.area) + '</p>' +
           '<div class="vendor-card__foot">' +
-            (v.min_price != null ? '<span>From <b>' + rupee(v.min_price) + '</b></span>' : '<span>' + (v.is_ipd_hospital ? 'IPD hospital' : '') + '</span>') + badge +
+            (v.min_price != null ? '<span>From <b>' + rupee(v.min_price) + '</b></span>' : '<span>' + (v.is_ipd_hospital ? 'Hospitalization' : '') + '</span>') + badge +
           '</div>' +
         '</div></a>';
     }).join('');

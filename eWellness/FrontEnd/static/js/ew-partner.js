@@ -45,7 +45,7 @@
     body.innerHTML = hero(v) +
       '<div class="partner-layout mt-3">' + info(v) +
       '<section aria-label="Services">' +
-      '<label class="ew-field" for="svc-q"><i class="bi bi-search"></i><input id="svc-q" type="search" autocomplete="off" placeholder="Search tests and packages"></label>' +
+      '<label class="ew-field" for="svc-q"><i class="bi bi-search"></i><input id="svc-q" type="search" autocomplete="off" placeholder="Search tests, packages and doctors"></label>' +
       '<div class="chip-row" id="svc-types" role="group" aria-label="Filter by type"></div>' +
       '<div class="svc-list" id="svc-list" aria-live="polite"></div></section></div>';
     state.shell = true;
@@ -79,25 +79,35 @@
     }).join('');
   }
 
+  function doctorLine(d) {
+    const parts = [];
+    if (d.qualification) parts.push(esc(d.qualification));
+    if (d.experience_years) parts.push(d.experience_years + (d.experience_years === 1 ? ' year' : ' years') + ' experience');
+    if (d.languages) parts.push(esc(d.languages));
+    return parts.length ? '<p class="svc-item__sub">' + parts.join(' <span aria-hidden="true">&middot;</span> ') + '</p>' : '';
+  }
+
   function serviceCard(s) {
+    const d = s.doctor;
     const tags = [];
     if (s.home_collection) tags.push('<span>Home collection</span>');
     if (s.fasting_required) tags.push('<span>Fasting required</span>');
     if (s.report_tat_hours) tags.push('<span>Report in ' + (s.report_tat_hours >= 24 ? Math.round(s.report_tat_hours / 24) + ' day' + (s.report_tat_hours >= 48 ? 's' : '') : s.report_tat_hours + ' hrs') + '</span>');
-    tags.push('<span>' + esc(s.service_type_label) + '</span>');
+    tags.push('<span>' + esc(d ? 'Doctor consultation' : s.service_type_label) + '</span>');
 
     const hasDiscount = s.mrp && Number(s.mrp) > Number(s.price);
-    const hasMore = s.description || s.preparation || (s.includes && s.includes.length);
+    const hasMore = s.description || s.preparation || (s.includes && s.includes.length) || (d && d.registration_no);
     let more = '';
     if (hasMore) {
       more = '<div class="svc-item__more" hidden>' + (s.description ? '<div>' + esc(s.description) + '</div>' : '') +
         (s.includes && s.includes.length ? '<ul>' + s.includes.slice(0, 12).map(function (i) { return '<li>' + esc(i) + '</li>'; }).join('') + '</ul>' : '') +
+        (d && d.registration_no ? '<div class="mt-2"><b>Registration no:</b> ' + esc(d.registration_no) + '</div>' : '') +
         (s.preparation ? '<div class="mt-2"><b>Preparation:</b> ' + esc(s.preparation) + '</div>' : '') + '</div>';
     }
     const selected = state.selected.has(s.id);
-    return '<article class="svc-item' + (selected ? ' is-selected' : '') + '" data-id="' + s.id + '" role="checkbox" aria-checked="' + selected + '" tabindex="0">' +
+    return '<article class="svc-item' + (selected ? ' is-selected' : '') + (d ? ' svc-item--doctor' : '') + '" data-id="' + s.id + '" role="checkbox" aria-checked="' + selected + '" tabindex="0">' +
       '<span class="svc-item__check" aria-hidden="true"><i class="bi bi-check-lg"></i></span>' +
-      '<div class="svc-item__body"><strong class="svc-item__name">' + esc(s.name) + '</strong><div class="svc-item__tags">' + tags.join('') + '</div>' +
+      '<div class="svc-item__body"><strong class="svc-item__name">' + esc(d ? d.name : s.name) + '</strong>' + (d ? doctorLine(d) : '') + '<div class="svc-item__tags">' + tags.join('') + '</div>' +
       '<div class="svc-item__foot"><div class="svc-item__price">' +
       '<span class="svc-item__amount">' + EW.rupee(s.price) + '</span>' +
       (Number(s.gst_percent) > 0 ? '<span class="price-gst">+ ' + Number(s.gst_percent) + '% GST</span>' : '') +
@@ -112,13 +122,31 @@
     if (!state.services.length) {
       const v = state.vendor;
       const message = v.is_ipd_hospital
-        ? 'This is an IPD hospital. Call the hospital for admission and treatment enquiries.'
+        ? 'This hospital is listed for hospitalization enquiries. Call the hospital for admission and treatment details.'
         : (state.q || state.type ? 'Nothing matches your filter.' : 'No services are available for booking right now.');
       list.innerHTML = '<div class="empty-state"><i class="bi bi-clipboard2-pulse"></i>' + esc(message) +
         (v.is_ipd_hospital && v.contact_number ? '<br><a class="btn btn-ew" href="tel:' + esc(v.contact_number) + '"><i class="bi bi-telephone-fill me-1"></i>Call hospital</a>' : '') + '</div>';
       return;
     }
-    list.innerHTML = state.services.map(serviceCard).join('');
+    // Doctors sit under their consultation heading, at the place the first of them appears in the list.
+    const blocks = [];
+    const groups = {};
+    state.services.forEach(function (s) {
+      if (!s.doctor) { blocks.push({ cards: [s] }); return; }
+      const key = s.doctor.group_id;
+      if (!groups[key]) {
+        groups[key] = { name: s.doctor.group_name, about: s.doctor.group_description, cards: [] };
+        blocks.push(groups[key]);
+      }
+      groups[key].cards.push(s);
+    });
+    list.innerHTML = blocks.map(function (b) {
+      const cards = b.cards.map(serviceCard).join('');
+      if (!b.name) return cards;
+      return '<section class="svc-group" aria-label="' + esc(b.name) + '"><header class="svc-group__head"><h3>' + esc(b.name) + '</h3>' +
+        '<span>' + b.cards.length + (b.cards.length === 1 ? ' doctor' : ' doctors') + '</span>' +
+        (b.about ? '<p>' + esc(b.about) + '</p>' : '') + '</header>' + cards + '</section>';
+    }).join('');
   }
 
   function toggle(id) {
@@ -170,7 +198,7 @@
       const res = await fetch(root.dataset.url + '?' + params.toString(), { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
       const json = await res.json();
       if (seq !== state.seq) return;
-      if (!res.ok || json.success === false) throw new Error(json.error || 'Could not load this partner.');
+      if (!res.ok || json.success === false) throw new Error(json.error || 'Could not load this care center.');
       const data = json.data;
       state.vendor = data.vendor;
       state.services = data.services;
@@ -188,11 +216,11 @@
       renderCart();
     } catch (err) {
       if (seq !== state.seq) return;
-      const message = esc(err.message || 'Could not load this partner.');
+      const message = esc(err.message || 'Could not load this care center.');
       if (!state.shell) {
-        title.textContent = 'Partner not found';
+        title.textContent = 'Care center not found';
         body.innerHTML = '<div class="empty-state"><i class="bi bi-emoji-frown"></i>' + message +
-          '<br><a class="btn btn-ew" href="' + root.dataset.nearbyUrl + '">Browse partners</a></div>';
+          '<br><a class="btn btn-ew" href="' + root.dataset.nearbyUrl + '">Browse care centers</a></div>';
       } else {
         EW.toast(err.message || 'Could not load services.');
       }

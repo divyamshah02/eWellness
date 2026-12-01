@@ -47,8 +47,15 @@ class DocumentRefSerializer(AppointmentRefSerializer):
 
 
 class ServiceSerializer(serializers.Serializer):
-    name = serializers.CharField(max_length=250)
-    service_category_id = serializers.IntegerField(min_value=1)
+    name = serializers.CharField(max_length=250, required=False, allow_blank=True, default='')
+    service_category_id = serializers.IntegerField(min_value=1, required=False, allow_null=True, default=None)
+    is_group = serializers.BooleanField(required=False, default=False)
+    parent_id = serializers.IntegerField(min_value=1, required=False, allow_null=True, default=None)
+    doctor_name = serializers.CharField(max_length=150, required=False, allow_blank=True, default='')
+    doctor_qualification = serializers.CharField(max_length=200, required=False, allow_blank=True, default='')
+    doctor_experience_years = serializers.IntegerField(required=False, allow_null=True, min_value=0, max_value=80, default=None)
+    doctor_registration_no = serializers.CharField(max_length=60, required=False, allow_blank=True, default='')
+    doctor_languages = serializers.CharField(max_length=200, required=False, allow_blank=True, default='')
     category_id = serializers.IntegerField(required=False, allow_null=True, default=None)
     service_type = serializers.ChoiceField(choices=[c[0] for c in VendorService.TYPE_CHOICES], default='test')
     code = serializers.CharField(required=False, allow_blank=True, max_length=60, default='')
@@ -61,13 +68,38 @@ class ServiceSerializer(serializers.Serializer):
     home_collection_available = serializers.BooleanField(required=False, default=False)
     report_tat_hours = serializers.IntegerField(required=False, allow_null=True, min_value=0, max_value=2000, default=None)
     duration_minutes = serializers.IntegerField(required=False, min_value=5, max_value=480, default=30)
-    mrp = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=Decimal('0.01'))
-    vendor_price = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=0)
+    mrp = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=0, required=False, default=Decimal('0'))
+    vendor_price = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=0, required=False, default=Decimal('0'))
     gst_percent = serializers.DecimalField(max_digits=5, decimal_places=2, min_value=0, max_value=100, default=0)
     price_includes_gst = serializers.BooleanField(required=False, default=False)
 
     def validate(self, attrs):
-        if attrs['mrp'] and attrs['vendor_price'] > attrs['mrp']:
+        attrs['name'] = attrs['name'].strip()
+        if attrs['is_group']:
+            if attrs['parent_id']:
+                raise serializers.ValidationError('A consultation group cannot sit inside another group.')
+            if not attrs['name']:
+                raise serializers.ValidationError('Enter a name for this consultation.')
+            if not attrs['service_category_id']:
+                raise serializers.ValidationError('Choose a service type.')
+            attrs.update(mrp=Decimal('0'), vendor_price=Decimal('0'), service_type='consultation')
+            return attrs
+
+        if attrs['parent_id']:
+            attrs['doctor_name'] = attrs['doctor_name'].strip()
+            if not attrs['doctor_name']:
+                raise serializers.ValidationError("Enter the doctor's name.")
+            attrs['name'] = attrs['doctor_name']
+            attrs['service_type'] = 'consultation'
+        else:
+            if not attrs['name']:
+                raise serializers.ValidationError('Enter a name.')
+            if not attrs['service_category_id']:
+                raise serializers.ValidationError('Choose a service type.')
+
+        if attrs['mrp'] < Decimal('0.01'):
+            raise serializers.ValidationError('Enter the MRP, the price the customer pays before GST.')
+        if attrs['vendor_price'] > attrs['mrp']:
             raise serializers.ValidationError('Your rate cannot be higher than the MRP.')
         return attrs
 

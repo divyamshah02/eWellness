@@ -28,7 +28,7 @@
     <div class="home-search">
       <label class="ew-field home-search__field" for="home-search-input">
         <i class="bi bi-search"></i>
-        <input id="home-search-input" type="search" inputmode="search" autocomplete="off" placeholder="Search tests, clinics, hospitals" aria-controls="search-results" aria-expanded="false">
+        <input id="home-search-input" type="search" inputmode="search" autocomplete="off" placeholder="Search tests, doctors, care centers" aria-controls="search-results" aria-expanded="false">
       </label>
       <div class="search-results" id="search-results" role="listbox" hidden></div>
     </div>
@@ -46,7 +46,7 @@
 
   <section class="home-section" id="nearby" aria-labelledby="nearby-title">
     <div class="home-section__head">
-      <h2 id="nearby-title">Nearby partners</h2>
+      <h2 id="nearby-title">Nearby Care Centers</h2>
       <a class="home-section__meta" id="nearby-meta" href="{% url 'customer-nearby' %}"></a>
     </div>
     <div class="h-scroll" id="vendors">
@@ -84,7 +84,7 @@
     <button type="button" class="sheet-close" data-bs-dismiss="offcanvas" aria-label="Close"><i class="bi bi-x-lg"></i></button>
     <span class="account-sheet__grip" aria-hidden="true"></span>
     <h2 id="location-sheet-title" class="location-sheet__title">Choose your location</h2>
-    <p class="text-muted">We use it to show partners and prices near you.</p>
+    <p class="text-muted">We use it to show care centers and prices near you.</p>
 
     <button class="btn btn-ew btn-ew-lg w-100" type="button" id="use-gps"><i class="bi bi-crosshair"></i><span>Use my current location</span></button>
     <div class="ew-alert mt-3" id="location-alert" role="alert"><i class="bi bi-exclamation-circle-fill"></i><span></span></div>

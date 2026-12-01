@@ -23,12 +23,12 @@
     if (justPaid && a.payment_status === 'paid') return 'Payment received. Your booking reference is ' + a.reference + '.';
     switch (a.status) {
       case 'pending_payment': return 'Complete the payment to confirm your slot.';
-      case 'awaiting_vendor': return 'Your payment is received. The appointment is booked once the partner approves it, and we will notify you.';
-      case 'confirmed': return 'The partner approved your appointment. Please arrive 10 minutes early.';
+      case 'awaiting_vendor': return 'Your payment is received. The appointment is booked once the care center approves it, and we will notify you.';
+      case 'confirmed': return 'The care center approved your appointment. Please arrive 10 minutes early.';
       case 'reschedule_pending':
         return a.pending_reschedule && a.pending_reschedule.by === 'vendor'
-          ? 'The partner is not available at your original time and proposed a new one. Accept it, or suggest another time.'
-          : 'Your new time is waiting for the partner to approve it.';
+          ? 'The care center is not available at your original time and proposed a new one. Accept it, or suggest another time.'
+          : 'Your new time is waiting for the care center to approve it.';
       case 'cancelled': return 'This appointment was cancelled.';
       case 'expired': return 'The payment window closed and the slot was released.';
       default: return 'Reference ' + a.reference;
@@ -69,16 +69,16 @@
     const pr = a.pending_reschedule;
     const asksCustomer = !!pr && pr.by === 'vendor';
     const changeBanner = pr
-      ? '<section class="panel approval-panel"><h2>' + (asksCustomer ? 'Partner proposed a new time' : 'Waiting for partner approval') + '</h2>' +
+      ? '<section class="panel approval-panel"><h2>' + (asksCustomer ? 'Care center proposed a new time' : 'Waiting for care center approval') + '</h2>' +
         '<div class="approval-card__times"><div><dt>Current</dt><dd class="is-old">' + esc(pr.old_date_label + ', ' + pr.old_time) + '</dd></div>' +
         '<div><dt>' + (asksCustomer ? 'Proposed' : 'You asked for') + '</dt><dd class="is-new">' + esc(pr.date_label + ', ' + pr.time) + '</dd></div></div>' +
         (pr.reason ? '<p class="approval-card__reason">&ldquo;' + esc(pr.reason) + '&rdquo;</p>' : '') +
         (asksCustomer
-          ? '<p class="approval-card__reason">The original time is no longer available with the partner.</p>' +
+          ? '<p class="approval-card__reason">The original time is no longer available with the care center.</p>' +
             '<div class="approval-card__actions"><button type="button" class="btn btn-ew" data-respond="1">Accept new time</button>' +
             '<button type="button" class="btn btn-ew-outline" data-bs-toggle="offcanvas" data-bs-target="#resched-sheet">Suggest another time</button></div>'
           : (pr.is_counter
-            ? '<p class="approval-card__reason">The partner will approve your suggested time. We will email you as soon as they answer.</p>'
+            ? '<p class="approval-card__reason">The care center will approve your suggested time. We will email you as soon as they answer.</p>'
             : '<div class="approval-card__actions"><button type="button" class="btn btn-ew-outline" data-respond="0">Withdraw request</button></div>')) +
         '</section>'
       : '';
@@ -89,7 +89,7 @@
     if (mainReport) actions.push('<button class="btn btn-ew" type="button" data-view-doc="' + mainReport.id + '"><i class="bi bi-file-earmark-medical me-2"></i>View report</button>');
     if (a.pay_url) actions.push('<a class="btn btn-ew btn-ew-lg" data-pay-link href="' + esc(a.pay_url) + '" target="_blank" rel="noopener"><i class="bi bi-credit-card me-2"></i>Complete payment</a>');
     if (a.can_reschedule) actions.push('<button class="btn btn-ew-outline btn" type="button" data-bs-toggle="offcanvas" data-bs-target="#resched-sheet"><i class="bi bi-calendar2-week me-1"></i>Reschedule</button>');
-    if (a.vendor.phone) actions.push('<a class="btn btn-ew-outline btn" href="tel:' + esc(a.vendor.phone) + '"><i class="bi bi-telephone-fill me-1"></i>Call partner</a>');
+    if (a.vendor.phone) actions.push('<a class="btn btn-ew-outline btn" href="tel:' + esc(a.vendor.phone) + '"><i class="bi bi-telephone-fill me-1"></i>Call care center</a>');
     actions.push('<a class="btn btn-ew-outline btn" href="' + esc(EW.directionsUrl(a.vendor)) + '" target="_blank" rel="noopener"><i class="bi bi-sign-turn-right-fill me-1"></i>Directions</a>');
 
     const timeline = a.timeline.length
@@ -104,7 +104,7 @@
       support.push('<a class="btn btn-ew-outline btn" href="https://wa.me/' + esc(String(a.support.whatsapp).replace(/\D/g, '')) + '?text=' + text + '" target="_blank" rel="noopener"><i class="bi bi-whatsapp me-1"></i>WhatsApp</a>');
     }
     const help = '<section class="help-block"><h3>Need help with this booking?</h3>' +
-      '<p>Cancellation, refunds, a wrong detail or a change the partner cannot make: our team will sort it out. Quote reference ' + esc(a.reference) + '.</p>' +
+      '<p>Cancellation, refunds, a wrong detail or a change the care center cannot make: our team will sort it out. Quote reference ' + esc(a.reference) + '.</p>' +
       (support.length ? '<div class="action-row">' + support.join('') + '</div>' : '<p class="mb-0">Support contact details are not available right now.</p>') + '</section>';
 
     body.innerHTML =
@@ -113,12 +113,13 @@
       '<h1>' + esc(a.status_label) + '</h1><p>' + esc(heroCopy(a)) + '</p></section>' +
       '<div class="book-layout mt-3"><div>' + changeBanner + reportsPanel(a) +
       '<section class="panel"><h2>Visit details</h2><div class="detail-list">' +
-      row('bi-hospital', 'Partner', a.vendor.name) +
+      row('bi-hospital', 'Care center', a.vendor.name) +
       row('bi-calendar-check', 'When', a.date_label + ', ' + a.time) +
       row('bi-geo-alt', 'Address', a.vendor.address) +
       row('bi-person', 'Patient', patient) +
       row('bi-clipboard2-pulse', 'Service', a.category) +
-      (a.notes ? row('bi-chat-left-text', 'Notes', a.notes) : '') + '</div>' +
+      (a.notes ? row('bi-chat-left-text', 'Notes', a.notes) : '') +
+      (a.gst_claim ? row('bi-receipt', 'GST invoice', a.gst_claim.number + ', ' + a.gst_claim.address) : '') + '</div>' +
       (a.fasting ? '<div class="notice"><i class="bi bi-exclamation-triangle-fill"></i><span>Fasting is required for this appointment. Check your test preparation instructions.</span></div>' : '') +
       (!a.can_reschedule && a.reschedule_blocked_reason && !bad && a.status !== 'completed' ? '<div class="notice"><i class="bi bi-info-circle-fill"></i><span>' + esc(a.reschedule_blocked_reason) + '</span></div>' : '') +
       '<div class="action-row">' + actions.join('') + '</div></section>' + timeline + '</div>' +
@@ -195,7 +196,7 @@
     }
     bootstrap.Offcanvas.getOrCreateInstance(sheetEl).hide();
     render(res.data);
-    EW.toast(res.data.status === 'reschedule_pending' ? 'Sent to the partner for approval.' : 'Appointment rescheduled.');
+    EW.toast(res.data.status === 'reschedule_pending' ? 'Sent to the care center for approval.' : 'Appointment rescheduled.');
   });
 
   load();

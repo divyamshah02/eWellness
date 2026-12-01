@@ -1,0 +1,21 @@
+near by partener / nearest care center
+
+User Reminders : 7 days - 3 days - 2 days - 1 day - 1 hour before
+
+care center reminder for report - same day after test completed
+
+
+Doctor Consultoion - (OPD)
+
+Hospitliaaiotn support
+
+
+
+home in first in bottom nav
+
+
+get GST while booking 
+
+
+
+intead of date and time booking and execution report reay

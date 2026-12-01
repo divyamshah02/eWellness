@@ -68,8 +68,26 @@
             <label class="ew-field" for="p-mobile"><i class="bi bi-telephone"></i><input id="p-mobile" type="tel" inputmode="tel" autocomplete="tel" maxlength="15" placeholder="10-digit mobile"></label>
           </div>
           <div>
-            <label class="form-label" for="p-notes">Notes for the partner <span class="text-muted fw-normal">(optional)</span></label>
+            <label class="form-label" for="p-notes">Notes for the care center <span class="text-muted fw-normal">(optional)</span></label>
             <textarea id="p-notes" class="form-control" rows="3" maxlength="500" placeholder="Any health condition or request they should know"></textarea>
+          </div>
+          <div class="gst-claim">
+            <button type="button" class="gst-claim__toggle" id="gst-toggle" aria-expanded="false" aria-controls="gst-fields">
+              <i class="bi bi-receipt"></i>
+              <span>Want to claim GST? <b>Add your GST details</b></span>
+              <i class="bi bi-chevron-down gst-claim__chev"></i>
+            </button>
+            <div class="gst-claim__fields" id="gst-fields" hidden>
+              <div>
+                <label class="form-label" for="g-number">GST number</label>
+                <label class="ew-field" for="g-number"><i class="bi bi-hash"></i><input id="g-number" type="text" autocomplete="off" autocapitalize="characters" maxlength="15" placeholder="15 character GSTIN"></label>
+              </div>
+              <div>
+                <label class="form-label" for="g-address">GST address</label>
+                <textarea id="g-address" class="form-control" rows="2" maxlength="300" placeholder="Address registered with this GST number"></textarea>
+              </div>
+              <p class="gst-claim__hint">Your invoice will carry these details so you can claim input tax credit.</p>
+            </div>
           </div>
         </div>
         <div class="field-error" id="step-2-error" role="alert" hidden></div>

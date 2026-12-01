@@ -109,10 +109,11 @@ def search_vendors(query):
     vendors = Vendor.objects.filter(active=True, approval_status='approved')
     matched_tests = {}
     if query:
-        tests = VendorService.objects.filter(status='approved', active=True, name__icontains=query).values_list(
-            'vendor_id', 'name')
-        for vendor_id, name in tests:
-            matched_tests.setdefault(vendor_id, []).append(name)
+        tests = (VendorService.objects.live()
+                 .filter(Q(name__icontains=query) | Q(doctor_name__icontains=query) | Q(parent__name__icontains=query))
+                 .select_related('parent'))
+        for test in tests:
+            matched_tests.setdefault(test.vendor_id, []).append(test.display_name)
         vendors = vendors.filter(Q(name__icontains=query) | Q(city__icontains=query) | Q(landmark__icontains=query)
                                  | Q(id__in=list(matched_tests)))
     rows = []
@@ -130,7 +131,9 @@ def vendor_tests(vendor_id, query=''):
     services = booking_services._live_services(vendor)
     query = (query or '').strip()
     if query:
-        services = services.filter(Q(name__icontains=query) | Q(description__icontains=query))
+        services = services.filter(
+            Q(name__icontains=query) | Q(description__icontains=query) | Q(doctor_name__icontains=query)
+            | Q(parent__name__icontains=query))
     config = PlatformSetting.get_solo()
     return {
         'vendor': {'id': vendor.id, 'name': vendor.name, 'city': vendor.city},

@@ -1,7 +1,7 @@
 {% extends 'layouts/app_shell.html' %}
 {% load static %}
 
-{% block title %}Partner | E-Wellness{% endblock %}
+{% block title %}Care Center | E-Wellness{% endblock %}
 {% block extra_css %}{{ block.super }}<link href="{% static 'css/ew-home.css' %}" rel="stylesheet"><link href="{% static 'css/ew-booking.css' %}" rel="stylesheet">{% endblock %}
 
 {% block content %}
@@ -11,8 +11,8 @@
      data-book-url="{% url 'customer-book' object_id %}"
      data-nearby-url="{% url 'customer-nearby' %}">
   <header class="page-head">
-    <a class="back-btn" href="{% url 'customer-nearby' %}" aria-label="Back to nearby partners"><i class="bi bi-arrow-left"></i></a>
-    <div class="page-head__text"><h1 id="partner-title">Loading partner</h1></div>
+    <a class="back-btn" href="{% url 'customer-nearby' %}" aria-label="Back to nearby care centers"><i class="bi bi-arrow-left"></i></a>
+    <div class="page-head__text"><h1 id="partner-title">Loading care center</h1></div>
   </header>
 
   <div id="partner-body">

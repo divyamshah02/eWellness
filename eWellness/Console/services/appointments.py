@@ -119,6 +119,8 @@ def detail(user, appointment_id):
         'patient_mobile': a.patient_mobile,
         'branch': a.branch.name if a.branch else '',
         'customer_notes': a.customer_notes,
+        'gst_number': a.customer_gst_number,
+        'gst_address': a.customer_gst_address,
         'vendor_remarks': a.vendor_remarks,
         'staff_remarks': a.staff_remarks,
         'reschedule_count': a.reschedule_count,

@@ -142,6 +142,10 @@ class Appointment(BaseModel):
     patient_mobile = models.CharField(max_length=15, blank=True)
     customer_notes = models.TextField(blank=True)
 
+    # Optional: the customer wants the GST invoice in a business name to claim input tax credit
+    customer_gst_number = models.CharField(max_length=15, blank=True)
+    customer_gst_address = models.CharField(max_length=300, blank=True)
+
     # Schedule
     scheduled_date = models.DateField(db_index=True)
     start_time = models.TimeField()

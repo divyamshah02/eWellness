@@ -125,7 +125,7 @@ def _appointment_rows(appointment):
 
 
 def _where_rows(appointment):
-    return [('Partner', _place_name(appointment)), ('Address', _address(_place(appointment))),
+    return [('Care Center', _place_name(appointment)), ('Address', _address(_place(appointment))),
             ('Phone', _phone(appointment))]
 
 
@@ -168,7 +168,7 @@ def compose_booking_confirmed(appointment):
     customer_content = {
         'preheader': f'Payment of {_money(appointment.amount_paid)} received. {appointment.vendor.name} will confirm your slot for {day} at {time}.'
                      if awaiting else f'Payment of {_money(appointment.amount_paid)} received. {appointment.vendor.name}, {day} at {time}.',
-        'badge': ('Awaiting partner approval', 'warning') if awaiting else ('Payment received', 'success'),
+        'badge': ('Awaiting care center approval', 'warning') if awaiting else ('Payment received', 'success'),
         'heading': 'Payment received, awaiting approval' if awaiting else 'Your booking is confirmed',
         'intro': ([f'Hi {_first_name(customer)}, thank you for choosing {brand()["name"]}. We have received your payment '
                    f'and sent your appointment request to {appointment.vendor.name}. Your appointment is not booked yet: '
@@ -182,10 +182,10 @@ def compose_booking_confirmed(appointment):
                      ('Where to go', _where_rows(appointment)),
                      ('Tests booked', _test_rows(appointment)),
                      ('Payment summary', payment_rows)],
-        'steps': (['The partner reviews your booking and approves the slot. Check the latest status any time under My bookings.']
+        'steps': (['The care center reviews your booking and approves the slot. Check the latest status any time under My bookings.']
                   if awaiting else []) + [
-                  f'On the day, reach the partner about {early} minutes early and show your booking reference.',
-                  'After your visit the partner uploads your report. We will email you as soon as it is ready.'],
+                  f'On the day, reach the care center about {early} minutes early and show your booking reference.',
+                  'After your visit the care center uploads your report. We will email you as soon as it is ready.'],
         'tips': list(getattr(settings, 'EMAIL_BOOKING_TIPS', [])),
     }
     vendor_content = {
@@ -217,7 +217,7 @@ def compose_booking_approved(appointment):
     steps = [f'Reach {appointment.vendor.name} about {early} minutes early and show your booking reference {ref}.']
     if fasting:
         steps.insert(0, 'One or more of your tests need fasting. Follow the preparation notes on your booking page.')
-    steps.append('After your visit the partner uploads your report. We will email you as soon as it is ready.')
+    steps.append('After your visit the care center uploads your report. We will email you as soon as it is ready.')
     content = {
         'preheader': f'{appointment.vendor.name} approved your slot on {day} at {time}.',
         'badge': ('Approved', 'success'),
@@ -245,8 +245,8 @@ def compose_visit_marked(appointment, visited):
             'heading': 'Thanks for visiting',
             'intro': [f'Hi {_first_name(customer)}, your visit to {appointment.vendor.name} on {day} was marked as completed.'],
             'sections': [('Visit details', [('Booking reference', ref), ('Date', day), ('Time', time),
-                                            ('Partner', _place_name(appointment)), ('Tests', _test_names(appointment))])],
-            'steps': ['The partner prepares and uploads your report.',
+                                            ('Care Center', _place_name(appointment)), ('Tests', _test_names(appointment))])],
+            'steps': ['The care center prepares and uploads your report.',
                       'We email you the moment it is released, then you can view it under My bookings.'],
             'actions': [('View booking', _url(f'/customer/appointment/{appointment.pk}/'), 'primary')],
         }
@@ -258,7 +258,7 @@ def compose_visit_marked(appointment, visited):
             'heading': 'We missed you',
             'intro': [f'Hi {_first_name(customer)}, your appointment on {day} at {time} with {appointment.vendor.name} was marked as not visited.'],
             'note': ('warning', 'If you did visit, or you think this is a mistake, please contact support and quote your booking reference.'),
-            'sections': [('Booking details', [('Booking reference', ref), ('Date', day), ('Time', time), ('Partner', _place_name(appointment))])],
+            'sections': [('Booking details', [('Booking reference', ref), ('Date', day), ('Time', time), ('Care Center', _place_name(appointment))])],
             'actions': [('View booking', _url(f'/customer/appointment/{appointment.pk}/'), 'primary')],
         }
         heading, vendor_note = 'Visit missed', 'was marked as not visited.'
@@ -286,7 +286,7 @@ def compose_report_ready(appointment, released):
             'intro': [f'Hi {_first_name(customer)}, the report for your visit to {appointment.vendor.name} on {day} is now available.'],
             'note': ('info', 'For your privacy the report is not attached to this email. Log in with your registered mobile number to view or download it.'),
             'actions': [('View report', _url(f'/customer/appointment/{appointment.pk}/'), 'primary')],
-            'sections': [('Booking details', [('Booking reference', ref), ('Partner', _place_name(appointment)),
+            'sections': [('Booking details', [('Booking reference', ref), ('Care Center', _place_name(appointment)),
                                               ('Visit date', day), ('Tests', _test_names(appointment))])],
             'steps': ['Log in with your registered mobile number.', 'Open this booking under My bookings.',
                       'View the report online or download a copy.'],
@@ -322,7 +322,7 @@ def compose_payment_link(appointment, url, expires_at):
                      ('Where to go', _where_rows(appointment)),
                      ('Tests booked', _test_rows(appointment))],
         'steps': ['Open the secure payment link and pay online.', 'You get a confirmation email straight after payment.',
-                  'Visit the partner on the booked date and time.'],
+                  'Visit the care center on the booked date and time.'],
         'reason': 'You are receiving this email because our team booked an appointment on your behalf. '
                   'If you were not expecting it, ignore this email or contact support.',
     }
@@ -381,7 +381,7 @@ def compose_reschedule_requested(appointment, proposal):
                       'Accept it to confirm right away, or suggest another time that suits you.'],
             'actions': [('Review new time', _url(f'/customer/appointment/{appointment.pk}/'), 'primary')],
             'sections': [('Proposed change', rows), detail, ('Where to go', _where_rows(appointment))],
-            'note': ('info', 'If the new time does not suit you, choose Suggest another time. The partner will approve it and we will email you.'),
+            'note': ('info', 'If the new time does not suit you, choose Suggest another time. The care center will approve it and we will email you.'),
         }
         return [_customer_message(appointment, f'Action needed: new time proposed for {ref}', content, 'reschedule_proposed_customer')]
     customer_content = {
@@ -444,10 +444,10 @@ def compose_reschedule_answered(appointment, proposal, accepted, reason=''):
         'badge': ('Not approved', 'warning'),
         'heading': 'Your original time still stands',
         'intro': [f'Hi {_first_name(customer)}, {appointment.vendor.name} could not move your appointment. '
-                  'Your original slot is unchanged.'] + ([f'Reason from the partner: {reason}'] if reason else []),
+                  'Your original slot is unchanged.'] + ([f'Reason from the care center: {reason}'] if reason else []),
         'actions': _view_actions(appointment),
         'sections': [('Your appointment', _appointment_rows(appointment)), ('Where to go', _where_rows(appointment))],
-        'note': ('info', 'You can request another time from your booking page, or contact the partner directly.'),
+        'note': ('info', 'You can request another time from your booking page, or contact the care center directly.'),
     }
     return [_customer_message(appointment, f'Reschedule not approved for {ref}', content, 'reschedule_declined_customer')]
 
@@ -458,12 +458,12 @@ def compose_welcome(user):
         'preheader': f'Welcome to {name}. Your account is ready.',
         'badge': ('Account created', 'success'),
         'heading': f'Welcome to {name}',
-        'intro': [f'Hi {_first_name(user)}, your account is ready. Book lab tests and health check-ups at trusted partners '
+        'intro': [f'Hi {_first_name(user)}, your account is ready. Book lab tests and health check-ups at trusted care centers '
                   'and get your reports here as soon as they are ready.'],
         'actions': [('Book a test', _url('/app/'), 'primary')],
         'sections': [('Your account', [('Registered mobile', _text(user, 'contact_number')), ('Email', _text(user, 'email'))])],
-        'steps': ['Choose a partner and a test.', 'Pick a time and pay securely online.',
-                  'The partner confirms your slot and we email you.', 'Your report appears under My bookings.'],
+        'steps': ['Choose a care center and a test.', 'Pick a time and pay securely online.',
+                  'The care center confirms your slot and we email you.', 'Your report appears under My bookings.'],
         'reason': f'You are receiving this email because an account was created on {name} with this email address.',
     }
     return [_message('customer', user, _text(user, 'email'), f'Welcome to {name}', content, 'welcome')]
@@ -507,7 +507,7 @@ def compose_cancelled(appointment, refund_pending):
     day, time = _day_and_time(appointment)
     reason = _text(appointment, 'cancellation_reason')
     refund = Decimal(appointment.amount_paid) - Decimal(appointment.amount_refunded or 0)
-    rows = [('Booking reference', ref), ('Partner', _place_name(appointment)), ('Date', day), ('Time', time),
+    rows = [('Booking reference', ref), ('Care Center', _place_name(appointment)), ('Date', day), ('Time', time),
             ('Tests', _test_names(appointment)), ('Reason', reason)]
     sections = [('Cancelled booking', rows)]
     intro = [f'Hi {_first_name(customer)}, your booking {ref} with {appointment.vendor.name} on {day} was cancelled.']

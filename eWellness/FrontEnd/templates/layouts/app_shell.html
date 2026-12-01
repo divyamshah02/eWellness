@@ -7,7 +7,7 @@
 {% block body %}
 <div class="app-shell">
   <header class="app-topbar">
-    <a class="app-topbar__brand" href="{% url 'app' %}">
+    <a class="app-topbar__brand" href="{{ home_url|default:'/app/' }}">
       <img src="{% static 'img/logo.png' %}" alt="" width="36" height="36">
       <span>E-Wellness</span>
     </a>
@@ -24,8 +24,8 @@
     {% block content %}{% endblock %}
   </main>
 
-  <nav class="bottom-nav" aria-label="Primary">
-    <a class="bottom-nav__brand" href="{% url 'app' %}" aria-label="E-Wellness home">
+  <nav class="bottom-nav{% if nav_home_first %} bottom-nav--home-first{% endif %}" aria-label="Primary">
+    <a class="bottom-nav__brand" href="{{ home_url|default:'/app/' }}" aria-label="E-Wellness home">
       <img src="{% static 'img/logo.png' %}" alt="" width="44" height="44">
     </a>
     {% for item in nav_items %}

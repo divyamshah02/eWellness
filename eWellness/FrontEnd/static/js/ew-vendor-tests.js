@@ -19,7 +19,49 @@
     }).join('');
   }
 
+  function statusNote(s) {
+    const changes = Object.keys(s.pending_changes).length;
+    return s.status === 'rejected'
+      ? '<div class="v-svc__note is-bad">Rejected' + (s.rejection_reason ? ': ' + esc(s.rejection_reason) : '') + '. Edit and resubmit.</div>'
+      : changes ? '<div class="v-svc__note">Your edits are waiting for approval. The current rates stay live until then.</div>'
+      : s.status === 'pending' ? '<div class="v-svc__note">Waiting for approval before customers can book this.</div>' : '';
+  }
+
+  function doctorRow(d) {
+    rowsById[d.id] = d;
+    const info = d.doctor || {};
+    const about = [info.qualification, info.experience_years ? info.experience_years + ' yrs experience' : '', info.languages].filter(Boolean).join(' \u00b7 ');
+    const changes = Object.keys(d.pending_changes).length;
+    return '<div class="v-dr"><div class="v-dr__top"><div class="v-dr__who"><strong>' + esc(info.name || d.name) + '</strong>' +
+      (about ? '<small>' + esc(about) + '</small>' : '') + '</div>' +
+      V.badge(!d.active ? 'Inactive' : d.status_label, !d.active ? 'rejected' : d.status) + '</div>' +
+      '<div class="v-svc__prices"><div><small>MRP (customer pays)</small><b>' + EW.rupee(d.mrp) + '</b></div>' +
+      '<div><small>Your rate (excl. GST)</small><b>' + EW.rupee(d.vendor_price) + '</b></div>' +
+      '<div><small>GST ' + (d.gst_percent > 0 ? d.gst_percent + '%' : '') + '</small><b>' + (d.gst_amount > 0 ? EW.rupee(d.gst_amount) : 'None') + '</b></div>' +
+      '<div><small>You receive</small><b>' + EW.rupee(d.payable) + '</b></div></div>' + statusNote(d) +
+      '<div class="v-svc__actions"><button class="btn btn-ew-outline" data-act="edit" data-id="' + d.id + '"><i class="bi bi-pencil me-1"></i>Edit</button>' +
+      '<button class="btn btn-ew-outline" data-act="toggle" data-id="' + d.id + '">' + (d.active ? 'Deactivate' : 'Activate') + '</button>' +
+      (changes ? '<button class="btn btn-ew-outline" data-act="discard" data-id="' + d.id + '">Discard edits</button>' : '') +
+      '<button class="btn btn-ew-danger" data-act="delete" data-id="' + d.id + '" aria-label="Remove ' + esc(info.name || d.name) + '"><i class="bi bi-trash"></i></button></div></div>';
+  }
+
+  function groupCard(s) {
+    const doctors = s.doctors || [];
+    return '<article class="v-svc v-group"><div class="v-svc__top"><strong>' + esc(s.name) + '</strong>' +
+      V.badge(!s.active ? 'Inactive' : s.status_label, !s.active ? 'rejected' : s.status) + '</div>' +
+      '<div class="v-svc__meta"><span>Consultation with doctors</span><span>' + esc(s.service_category.name) + '</span>' +
+      '<span>' + doctors.length + (doctors.length === 1 ? ' doctor' : ' doctors') + '</span></div>' +
+      (s.description ? '<p class="v-group__about">' + esc(s.description) + '</p>' : '') + statusNote(s) +
+      '<div class="v-group__doctors">' + (doctors.length ? doctors.map(doctorRow).join('') :
+        '<div class="v-group__empty"><i class="bi bi-person-plus"></i>No doctors yet. Add the doctors who see patients for this consultation, each with their own rate.</div>') + '</div>' +
+      '<div class="v-svc__actions"><button class="btn btn-ew" data-act="add-doctor" data-id="' + s.id + '"><i class="bi bi-person-plus me-1"></i>Add doctor</button>' +
+      '<button class="btn btn-ew-outline" data-act="edit" data-id="' + s.id + '"><i class="bi bi-pencil me-1"></i>Edit</button>' +
+      '<button class="btn btn-ew-outline" data-act="toggle" data-id="' + s.id + '">' + (s.active ? 'Deactivate' : 'Activate') + '</button>' +
+      '<button class="btn btn-ew-danger" data-act="delete" data-id="' + s.id + '" aria-label="Delete ' + esc(s.name) + '"><i class="bi bi-trash"></i></button></div></article>';
+  }
+
   function card(s) {
+    if (s.is_group) { rowsById[s.id] = s; return groupCard(s); }
     rowsById[s.id] = s;
     const changes = Object.keys(s.pending_changes).length;
     const note = s.status === 'rejected'
@@ -104,6 +146,88 @@
     });
   }
 
+  function groupModal(s) {
+    const editing = !!s;
+    const opd = options.service_categories.find(function (c) { return c.code === 'opd'; });
+    const selected = s ? s.service_category.id : (opd || options.service_categories[0] || {}).id;
+    const m = V.modal(editing ? 'Edit consultation' : 'Add a consultation',
+      '<form id="grp-form" novalidate>' +
+      V.field('Consultation name', '<input name="name" class="v-input" maxlength="250" required placeholder="e.g. Cardiologist Consultation" value="' + esc(s ? s.name : '') + '">') +
+      V.field('Service type', '<select name="service_category_id" class="v-input">' + V.options(options.service_categories, selected, 'id', 'name') + '</select>') +
+      V.field('Description', '<textarea name="description" class="v-input" rows="3" maxlength="3000" placeholder="What this specialist sees patients for">' + esc(s ? s.description : '') + '</textarea>', 'Shown to customers above the list of doctors.') +
+      '<p class="v-help">After saving, add the doctors for this consultation. Each doctor has their own MRP, rate and GST, and this consultation itself has no price.' +
+      (options.auto_approve ? '' : ' It is reviewed before customers see it.') + '</p></form>',
+      '<button class="btn btn-ew-outline" data-bs-dismiss="modal">Cancel</button><button class="btn btn-ew" id="grp-save">' + (editing ? 'Save changes' : 'Add consultation') + '</button>');
+
+    m.el.querySelector('#grp-save').addEventListener('click', async function (e) {
+      const f = m.el.querySelector('#grp-form');
+      const name = f.elements.name.value.trim();
+      if (!name) { EW.toast('Enter a name for this consultation.'); return; }
+      const payload = {
+        is_group: true, name: name, service_type: 'consultation', service_category_id: Number(f.elements.service_category_id.value),
+        description: f.elements.description.value.trim(),
+      };
+      if (editing) payload.service_id = s.id;
+      EW.setBusy(e.currentTarget, true, 'Saving');
+      const res = await EW.api(editing ? root.dataset.update : root.dataset.create, { method: 'POST', data: payload });
+      EW.setBusy(e.currentTarget, false);
+      if (!res.success) { EW.toast(res.error || 'Could not save this consultation.'); return; }
+      m.close();
+      EW.toast(editing ? 'Consultation updated.' : 'Consultation added. Now add its doctors.');
+      load();
+    });
+  }
+
+  function doctorModal(group, s) {
+    const editing = !!s;
+    const v = s || { gst_percent: options.default_gst, duration_minutes: 15 };
+    const d = (s && s.doctor) || {};
+    const m = V.modal((editing ? 'Edit doctor' : 'Add a doctor') + ' \u00b7 ' + group.name,
+      '<form id="doc-form" novalidate>' +
+      V.field('Doctor name', '<input name="doctor_name" class="v-input" maxlength="150" required placeholder="e.g. Dr. Meera Shah" value="' + esc(d.name || '') + '">') +
+      '<div class="v-grid-2">' +
+      V.field('Qualification', '<input name="doctor_qualification" class="v-input" maxlength="200" placeholder="e.g. MD, DM Cardiology" value="' + esc(d.qualification || '') + '">') +
+      V.field('Experience (years)', '<input name="doctor_experience_years" type="number" min="0" max="80" class="v-input" value="' + esc(d.experience_years == null ? '' : d.experience_years) + '">') +
+      V.field('Registration number', '<input name="doctor_registration_no" class="v-input" maxlength="60" value="' + esc(d.registration_no || '') + '">') +
+      V.field('Languages', '<input name="doctor_languages" class="v-input" maxlength="200" placeholder="e.g. English, Hindi, Gujarati" value="' + esc(d.languages || '') + '">') +
+      V.field('MRP (Rs)', '<input name="mrp" type="number" min="0.01" step="0.01" class="v-input" required value="' + esc(v.mrp || '') + '">', 'The consultation fee the customer pays, before GST. GST is added on top at checkout.') +
+      V.field('Your rate before GST (Rs)', '<input name="vendor_price" type="number" min="0" step="0.01" class="v-input" required value="' + esc(v.vendor_price || '') + '">', 'What you receive from E-Wellness, before GST. GST is added on top if your centre is GST registered. Cannot exceed MRP.') +
+      V.field('GST %', '<input name="gst_percent" type="number" min="0" max="100" step="0.01" class="v-input" value="' + esc(v.gst_percent) + '">') +
+      V.field('Appointment length (minutes)', '<input name="duration_minutes" type="number" min="5" max="480" class="v-input" value="' + esc(v.duration_minutes) + '">') + '</div>' +
+      V.field('About the doctor', '<textarea name="description" class="v-input" rows="3" maxlength="3000" placeholder="Areas of focus, achievements">' + esc(v.description || '') + '</textarea>') +
+      '<p class="v-help">' + (options.auto_approve ? 'Changes go live straight away.' : 'New doctors and rate changes are reviewed before customers see them.') + '</p></form>',
+      '<button class="btn btn-ew-outline" data-bs-dismiss="modal">Cancel</button><button class="btn btn-ew" id="doc-save">' + (editing ? 'Save changes' : 'Add doctor') + '</button>');
+
+    m.el.querySelector('#doc-save').addEventListener('click', async function (e) {
+      const f = m.el.querySelector('#doc-form');
+      const val = function (n) { return f.elements[n].value.trim(); };
+      if (!val('doctor_name') || val('mrp') === '' || val('vendor_price') === '') { EW.toast('Doctor name, MRP and your rate are required.'); return; }
+      const years = val('doctor_experience_years');
+      const payload = {
+        parent_id: group.id, is_group: false, name: val('doctor_name'), doctor_name: val('doctor_name'), service_type: 'consultation',
+        service_category_id: group.service_category.id, doctor_qualification: val('doctor_qualification'),
+        doctor_experience_years: years === '' ? null : Number(years), doctor_registration_no: val('doctor_registration_no'),
+        doctor_languages: val('doctor_languages'), description: val('description'),
+        mrp: val('mrp'), vendor_price: val('vendor_price'), gst_percent: val('gst_percent') || '0',
+        duration_minutes: Number(val('duration_minutes')) || 15,
+      };
+      if (editing) payload.service_id = s.id;
+      EW.setBusy(e.currentTarget, true, 'Saving');
+      const res = await EW.api(editing ? root.dataset.update : root.dataset.create, { method: 'POST', data: payload });
+      EW.setBusy(e.currentTarget, false);
+      if (!res.success) { EW.toast(res.error || 'Could not save this doctor.'); return; }
+      m.close();
+      EW.toast(editing ? 'Doctor updated.' : 'Doctor added.');
+      load();
+    });
+  }
+
+  function openEditor(s) {
+    if (s.is_group) groupModal(s);
+    else if (s.parent_id) doctorModal(rowsById[s.parent_id], s);
+    else formModal(s);
+  }
+
   async function act(url, payload, message) {
     const res = await EW.api(url, { method: 'POST', data: payload });
     EW.toast(res.success ? message : (res.error || 'Something went wrong.'));
@@ -115,12 +239,16 @@
     if (!b) return;
     const s = rowsById[b.dataset.id];
     if (!s) return;
-    if (b.dataset.act === 'edit') formModal(s);
+    if (b.dataset.act === 'edit') openEditor(s);
+    else if (b.dataset.act === 'add-doctor') doctorModal(s, null);
     else if (b.dataset.act === 'toggle') act(root.dataset.active, { service_id: s.id, active: !s.active }, s.active ? 'Test deactivated.' : 'Test activated.');
     else if (b.dataset.act === 'discard') {
       if (await V.confirm('Discard edits', 'Your pending changes will be removed. The live rates stay as they are.', 'Discard')) act(root.dataset.discard, { service_id: s.id }, 'Edits discarded.');
     } else if (b.dataset.act === 'delete') {
-      if (await V.confirm('Delete test', 'Tests with bookings are deactivated instead of deleted.', 'Delete')) act(root.dataset.delete, { service_id: s.id }, 'Test removed.');
+      const what = s.is_group ? 'consultation' : s.parent_id ? 'doctor' : 'test';
+      const warning = s.is_group ? 'This also removes its doctors. A consultation with bookings is deactivated instead of deleted.'
+        : 'Anything with bookings is deactivated instead of deleted.';
+      if (await V.confirm('Delete ' + what, warning, 'Delete')) act(root.dataset.delete, { service_id: s.id }, what.charAt(0).toUpperCase() + what.slice(1) + ' removed.');
     }
   });
 
@@ -134,6 +262,7 @@
   [els.category, els.type, els.sort].forEach(function (el) { el.addEventListener('change', reset); });
 
   document.getElementById('t-new').addEventListener('click', function () { if (options) formModal(null); });
+  document.getElementById('t-new-group').addEventListener('click', function () { if (options) groupModal(null); });
 
   drawTabs();
   EW.api(root.dataset.options).then(function (res) {

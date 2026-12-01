@@ -31,7 +31,7 @@
     if (!items.length) {
       list.innerHTML = '<div class="empty-state"><i class="bi bi-calendar2-x"></i>' +
         (bucket === 'upcoming' ? 'No upcoming appointments yet.' : 'No past appointments yet.') +
-        '<br><a class="btn btn-ew mt-3" href="' + root.dataset.nearbyUrl + '">Find a partner</a></div>';
+        '<br><a class="btn btn-ew mt-3" href="' + root.dataset.nearbyUrl + '">Find a care center</a></div>';
       return;
     }
     list.innerHTML = items.map(card).join('');
