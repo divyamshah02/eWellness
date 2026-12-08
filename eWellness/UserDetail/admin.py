@@ -35,6 +35,7 @@ class UserAdmin(DjangoUserAdmin):
         ('Personal info', {'fields': ('first_name', 'last_name', 'email', 'profile_picture')}),
         ('Role', {'fields': ('role', 'is_mobile_verified')}),
         ('Passcode', {'fields': ('passcode_set_at', 'passcode_failed_attempts', 'passcode_locked_until')}),
+        ('Device', {'fields': ('device_id',)}),
         ('Permissions', {'fields': ('is_active', 'is_staff', 'is_superuser', 'groups', 'user_permissions')}),
         ('Important dates', {'fields': ('last_login', 'last_login_ip', 'created_at', 'updated_at')}),
     )

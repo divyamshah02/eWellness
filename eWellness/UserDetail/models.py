@@ -63,6 +63,9 @@ class User(AbstractUser):
     passcode_failed_attempts = models.PositiveSmallIntegerField(default=0)
     passcode_locked_until = models.DateTimeField(null=True, blank=True)
 
+    # Push notification token sent by the Flutter app for this user's device
+    device_id = models.CharField(max_length=512, blank=True)
+
     last_login_ip = models.GenericIPAddressField(null=True, blank=True)
     created_at = models.DateTimeField(default=timezone.now)
     updated_at = models.DateTimeField(auto_now=True)

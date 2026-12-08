@@ -9,6 +9,7 @@ from utils.decorators import check_authentication, handle_exceptions
 from utils.responses import error_response, first_serializer_error, success_response
 
 from . import services
+from .models import User
 from .serializers import SendOtpSerializer, SetPasscodeSerializer, VerifyOtpSerializer, VerifyPasscodeSerializer
 
 
@@ -82,3 +83,28 @@ class AuthViewSet(viewsets.ViewSet):
     def logout(self, request):
         logout(request)
         return success_response({'redirect_url': '/login/'})
+
+
+class SaveDeviceIdApiViewSet(viewsets.ViewSet):
+    """POST /auth-api/save-device-id-api/ with user_id and device_id. Called by the Flutter app, which has no web session."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    @handle_exceptions
+    def create(self, request):
+        user_id = str(request.data.get('user_id') or '').strip()
+        device_id = str(request.data.get('device_id') or '').strip()
+
+        if not user_id or not device_id:
+            return error_response('Please provide User ID and Device ID', status.HTTP_400_BAD_REQUEST)
+        if len(device_id) > User._meta.get_field('device_id').max_length:
+            return error_response('Device ID is too long', status.HTTP_400_BAD_REQUEST)
+
+        user = User.objects.filter(user_id=user_id).first()
+        if user is None:
+            return error_response(f'User with id - {user_id} not found', status.HTTP_400_BAD_REQUEST)
+
+        user.device_id = device_id
+        user.save(update_fields=['device_id', 'updated_at'])
+        return success_response()

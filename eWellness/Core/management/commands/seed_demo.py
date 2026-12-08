@@ -22,11 +22,11 @@ VENDOR_SHARE = Decimal('0.70')
 GST_PERCENT = Decimal('18')
 
 SERVICE_CATEGORIES = [
-    ('dc-test', 'Diagnostic Tests', 'Blood, radiology and full-body health check-ups', 'bi-droplet-half', True, 1),
-    ('dental-checkup', 'Dental Check-up', 'Cleaning, scaling and oral health screening', 'bi-emoji-smile', True, 2),
-    ('eye-checkup', 'Eye Check-up', 'Vision tests and retina screening', 'bi-eye', True, 3),
-    ('opd', 'Doctor Consultation (OPD)', 'OPD visits with general and specialist doctors', 'bi-heart-pulse', True, 4),
-    ('ipd', 'Hospitalization', 'Find hospitals, beds and cashless facilities', 'bi-hospital', False, 5),
+    ('opd', 'Doctor Consultation (OPD)', 'OPD visits with general and specialist doctors', 'bi-heart-pulse', True, 1),
+    ('dc-test', 'Diagnostic Tests', 'Blood, radiology and full-body health check-ups', 'bi-droplet-half', True,2),
+    ('ipd', 'Hospitalization', 'Find hospitals, beds and cashless facilities', 'bi-hospital', False, 3),
+    ('eye-checkup', 'Eye Check-up', 'Vision tests and retina screening', 'bi-eye', True, 4),
+    ('dental-checkup', 'Dental Check-up', 'Cleaning, scaling and oral health screening', 'bi-emoji-smile', True, 5),
 ]
 
 # (name, code, test category, type, test price before GST (what the customer pays), mrp factor, fasting, sample, tat hours, home collection, gst%)
