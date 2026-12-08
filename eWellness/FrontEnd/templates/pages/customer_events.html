@@ -5,10 +5,10 @@
 {% block extra_css %}{{ block.super }}<link href="{% static 'css/ew-home.css' %}" rel="stylesheet"><link href="{% static 'css/ew-booking.css' %}" rel="stylesheet"><link href="{% static 'css/ew-account.css' %}" rel="stylesheet">{% endblock %}
 
 {% block content %}
-<div id="events" data-url="{% url 'customer-home-api-events' %}" data-register="{% url 'customer-home-api-event-register' %}" data-cancel="{% url 'customer-home-api-event-cancel' %}">
+<div id="events" data-url="{% url 'customer-home-api-events' %}" data-register="{% url 'customer-home-api-event-register' %}" data-cancel="{% url 'customer-home-api-event-cancel' %}" data-all="{% url 'customer-events' %}">
   <header class="page-head">
     <a class="back-btn" href="{% url 'customer-home' %}" aria-label="Back to home"><i class="bi bi-arrow-left"></i></a>
-    <div class="page-head__text"><h1>Wellness events</h1><p>Camps, webinars and workshops near you</p></div>
+    <div class="page-head__text"><h1 id="events-title">Wellness events</h1><p id="events-sub">Camps, webinars and workshops near you</p></div>
   </header>
   <div id="events-list" class="events-grid" aria-live="polite"></div>
 </div>

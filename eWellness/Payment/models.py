@@ -139,6 +139,10 @@ class Refund(BaseModel):
     initiated_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
     processed_at = models.DateTimeField(null=True, blank=True)
+    processed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    reference = models.CharField(
+        max_length=100, blank=True, help_text="Bank, UPI or gateway reference entered when the refund is marked completed.")
 
     class Meta:
         ordering = ['-created_at']

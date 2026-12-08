@@ -66,10 +66,20 @@ a.vendor-card, a.service-card { text-decoration: none; color: var(--ew-ink); tex
 
 /* A consultation and the doctors inside it */
 .svc-group { display: flex; flex-direction: column; gap: .6rem; padding: .85rem; border-radius: var(--ew-radius); background: var(--ew-navy-50); }
-.svc-group__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .15rem .75rem; padding: .1rem .15rem; }
+.svc-group__head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: .5rem .75rem; padding: .1rem .15rem; }
+.svc-group__title { flex: 1 1 14rem; min-width: 0; }
 .svc-group__head h3 { margin: 0; font-size: 1.0625rem; font-weight: 800; line-height: 1.3; overflow-wrap: anywhere; }
-.svc-group__head span { color: var(--ew-muted); font-weight: 700; font-size: .875rem; }
-.svc-group__head p { flex-basis: 100%; margin: 0; color: var(--ew-muted); font-weight: 600; font-size: .9375rem; }
+.svc-group__head p { margin: .2rem 0 0; color: var(--ew-muted); font-weight: 600; font-size: .9375rem; }
+.svc-group__price { display: flex; flex-wrap: wrap; align-items: baseline; gap: .1rem .4rem; }
+.svc-group__price small { flex-basis: 100%; color: var(--ew-muted); font-weight: 700; font-size: .8125rem; }
+.svc-group__toggle { display: flex; align-items: center; justify-content: space-between; gap: .75rem; width: 100%; padding: .7rem .9rem; border: 1.5px solid var(--ew-navy); border-radius: 14px; background: var(--ew-surface); color: var(--ew-navy); font-weight: 800; }
+.svc-group__toggle:hover { background: var(--ew-navy-50); }
+.svc-group__toggle:focus-visible { outline: 3px solid var(--ew-navy); outline-offset: 2px; }
+.svc-group__toggle > i { transition: transform .2s ease; }
+.svc-group.is-open .svc-group__toggle > i { transform: rotate(180deg); }
+.svc-group__doctors { display: flex; flex-direction: column; gap: .6rem; }
+.svc-group__doctors[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .svc-group__toggle > i { transition: none; } }
 .svc-item__tags { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .5rem; }
 .svc-item__tags span { padding: .15rem .6rem; border-radius: 999px; background: var(--ew-surface); color: var(--ew-muted); border: 1px solid var(--ew-line); font-size: .8125rem; font-weight: 700; line-height: 1.4; white-space: nowrap; }
 .svc-item.is-selected .svc-item__tags span { border-color: transparent; }
@@ -142,6 +152,20 @@ a.vendor-card, a.service-card { text-decoration: none; color: var(--ew-ink); tex
 .seg { display: flex; gap: .5rem; }
 .seg button { flex: 1; padding: .8rem .5rem; border-radius: 14px; border: 1.5px solid var(--ew-line); background: var(--ew-surface); font-weight: 800; color: var(--ew-ink); }
 .seg button.is-active { background: var(--ew-navy); border-color: var(--ew-navy); color: #fff; }
+/* Cancelling an appointment and following the refund */
+.btn-cancel { background: var(--ew-red); border: 1px solid var(--ew-red); color: #fff; font-weight: 800; border-radius: 14px; }
+.btn-cancel:hover, .btn-cancel:focus-visible { background: #d50f0e; border-color: #d50f0e; color: #fff; }
+.btn-cancel-outline { color: var(--ew-red); border-color: var(--ew-red); }
+.btn-cancel-outline:hover, .btn-cancel-outline:focus-visible { background: var(--ew-red-soft); color: var(--ew-red); border-color: var(--ew-red); }
+.cancel-summary .summary-line { padding: .35rem 0; }
+.refund-status { margin-top: .9rem; padding: .85rem 1rem; border-radius: 14px; background: var(--ew-navy-50); }
+.refund-status p { margin: .35rem 0 0; font-weight: 600; line-height: 1.5; }
+.refund-status__tag { display: inline-block; padding: .15rem .7rem; border-radius: 999px; background: var(--ew-navy); color: #fff; font-weight: 800; font-size: .8125rem; }
+.refund-status.is-pending { background: #fff6e0; }
+.refund-status.is-pending .refund-status__tag { background: #8a5a00; }
+.refund-status.is-failed { background: var(--ew-red-soft); }
+.refund-status.is-failed .refund-status__tag { background: var(--ew-red); }
+.refund-status.is-none .refund-status__tag { background: var(--ew-muted); }
 .field-error { color: #a50f0e; font-weight: 700; font-size: .875rem; margin-top: .3rem; }
 
 .summary-card { background: var(--ew-surface); border-radius: var(--ew-radius); padding: 1.15rem; box-shadow: 0 1px 0 var(--ew-line); }

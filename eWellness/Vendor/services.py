@@ -73,7 +73,21 @@ def _log(user, action, entity, entity_id, description):
 def _vendor_appointments(vendor):
     return (Appointment.objects.filter(vendor=vendor)
             .exclude(status__in=[Appointment.STATUS_PENDING_PAYMENT, Appointment.STATUS_EXPIRED])
+            .exclude(status=Appointment.STATUS_CANCELLED, amount_paid=0)
             .select_related('customer', 'service_category').prefetch_related('items', 'reschedules'))
+
+
+CANCELLED_BY_VENDOR_VIEW = {'customer': 'the customer', 'vendor': 'your care center', 'staff': 'our team'}
+
+
+def _cancellation_info(a):
+    """Shown to the care center: who cancelled and why. No refund details, that is between us and the customer."""
+    if a.status != Appointment.STATUS_CANCELLED:
+        return None
+    return {
+        'by_label': CANCELLED_BY_VENDOR_VIEW.get(a.cancelled_by_role, 'our team'), 'reason': a.cancellation_reason,
+        'at': timezone.localtime(a.cancelled_at).strftime('%d %b %Y, %I:%M %p') if a.cancelled_at else '',
+    }
 
 
 def _customer_request_ids():
@@ -129,7 +143,7 @@ def _appointment_row(a):
     else:
         action = ''
     return {
-        'change': change, 'action_label': action,
+        'change': change, 'action_label': action, 'cancellation': _cancellation_info(a),
         'needs_action': a.status == Appointment.STATUS_AWAITING_VENDOR or bool(change and change['by'] == 'customer'),
         'id': a.id, 'reference': a.reference_number, 'status': a.status, 'status_label': a.get_status_display(),
         'customer_name': a.customer.full_name or a.customer.contact_number,
@@ -256,6 +270,7 @@ def serialize_vendor_appointment(appointment):
         'reason': pending.reason,
         } if pending else None),
         'documents': [_serialize_document(d) for d in docs],
+        'cancellation': _cancellation_info(appointment),
         'timeline': [{
             'label': dict(Appointment.STATUS_CHOICES).get(h.to_status, h.to_status),
             'at': timezone.localtime(h.created_at).strftime('%d %b, %I:%M %p'), 'note': h.note,
@@ -324,7 +339,7 @@ def mark_visit(user, appointment, visited, reason='', remarks=''):
 def propose_reschedule(user, appointment, day, start_t, reason=''):
     config = PlatformSetting.get_solo()
     if not config.allow_vendor_reschedule:
-        raise ServiceError('Rescheduling by partners is switched off.')
+        raise ServiceError('Rescheduling by care centers is switched off.')
     answering = _is_customer_request_open(appointment)
     if appointment.status not in (Appointment.STATUS_AWAITING_VENDOR, Appointment.STATUS_CONFIRMED) and not answering:
         raise ServiceError('This appointment can no longer be rescheduled.')

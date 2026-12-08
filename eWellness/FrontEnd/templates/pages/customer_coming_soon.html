@@ -1,0 +1,22 @@
+{% extends 'layouts/app_shell.html' %}
+{% load static %}
+
+{% block title %}{{ category.name }} coming soon | E-Wellness{% endblock %}
+{% block extra_css %}{{ block.super }}<link href="{% static 'css/ew-home.css' %}" rel="stylesheet"><link href="{% static 'css/ew-booking.css' %}" rel="stylesheet">{% endblock %}
+
+{% block content %}
+<div id="coming-soon">
+  <header class="page-head">
+    <a class="back-btn" href="{% url 'customer-home' %}" aria-label="Back to home"><i class="bi bi-arrow-left"></i></a>
+    <div class="page-head__text"><h1>{{ category.name }}</h1><p>{{ category.short_description }}</p></div>
+  </header>
+
+  <section class="coming-soon" aria-labelledby="coming-soon-title">
+    <span class="coming-soon__icon" aria-hidden="true"><i class="bi {{ category.icon|default:'bi-heart-pulse' }}"></i></span>
+    <span class="coming-soon__tag">Coming soon</span>
+    <h2 id="coming-soon-title">{{ category.name }} is coming soon{% if area %} to {{ area }}{% else %} to your area{% endif %}</h2>
+    <p>We are working to bring {{ category.name|lower }} to your area. We will let you know as soon as it is available.</p>
+    <a class="btn btn-ew btn-ew-lg" href="{% url 'customer-home' %}">Back to home</a>
+  </section>
+</div>
+{% endblock %}

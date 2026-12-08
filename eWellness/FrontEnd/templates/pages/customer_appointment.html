@@ -10,6 +10,7 @@
      data-url="{% url 'booking-api-appointment' %}"
      data-schedule-url="{% url 'booking-api-schedule' %}"
      data-reschedule-url="{% url 'booking-api-reschedule' %}"
+     data-cancel-url="{% url 'booking-api-cancel' %}"
   data-respond-url="{% url 'booking-api-respond-reschedule' %}"
      data-document-url="{% url 'booking-api-document' %}"
      data-home-url="{% url 'customer-home' %}"
@@ -35,6 +36,19 @@
     <div class="date-strip" id="rs-dates" role="group" aria-label="Date"></div>
     <div id="rs-slots" class="mt-2" aria-live="polite"></div>
     <button class="btn btn-ew btn-ew-lg w-100 mt-3" type="button" id="rs-confirm" disabled>Confirm new time</button>
+  </div>
+</div>
+
+<div class="offcanvas offcanvas-bottom ew-sheet location-sheet" tabindex="-1" id="cancel-sheet" aria-labelledby="cancel-title" data-bs-backdrop="true">
+  <div class="offcanvas-body">
+    <button type="button" class="sheet-close" data-bs-dismiss="offcanvas" aria-label="Close"><i class="bi bi-x-lg"></i></button>
+    <span class="account-sheet__grip" aria-hidden="true"></span>
+    <h2 id="cancel-title" class="location-sheet__title">Cancel this appointment?</h2>
+    <div id="cancel-summary" class="cancel-summary" aria-live="polite"></div>
+    <label class="form-label mt-3" for="cancel-reason">Reason (optional)</label>
+    <textarea class="form-control" id="cancel-reason" rows="2" maxlength="255" placeholder="Tell us why you are cancelling"></textarea>
+    <button class="btn btn-cancel btn-ew-lg w-100 mt-3" type="button" id="cancel-confirm">Yes, cancel appointment</button>
+    <button class="btn btn-ew-outline btn-ew-lg w-100 mt-2" type="button" data-bs-dismiss="offcanvas">Keep appointment</button>
   </div>
 </div>
 {% endblock %}

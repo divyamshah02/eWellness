@@ -11,7 +11,8 @@ from utils.exceptions import ServiceError
 from utils.responses import error_response, first_serializer_error, success_response
 
 from . import services
-from .serializers import CreateBookingSerializer, QuoteSerializer, RescheduleSerializer, RespondRescheduleSerializer
+from .serializers import (
+    CancelBookingSerializer, CreateBookingSerializer, QuoteSerializer, RescheduleSerializer, RespondRescheduleSerializer)
 
 
 def _int_param(request, name):
@@ -119,6 +120,17 @@ class BookingViewSet(viewsets.ViewSet):
         appointment = services.get_customer_appointment(request.user, data['appointment_id'])
         services.respond_reschedule(request.user, appointment, data['accept'])
         appointment.refresh_from_db()
+        return success_response(services.serialize_appointment_detail(appointment))
+
+    @action(detail=False, methods=['post'], url_path='cancel')
+    @handle_exceptions
+    @check_authentication('customer')
+    def cancel(self, request):
+        serializer = CancelBookingSerializer(data=request.data)
+        if not serializer.is_valid():
+            return error_response(first_serializer_error(serializer), status.HTTP_400_BAD_REQUEST)
+        data = serializer.validated_data
+        appointment = services.cancel_by_customer(request.user, data['appointment_id'], data.get('reason', ''))
         return success_response(services.serialize_appointment_detail(appointment))
 
     @action(detail=False, methods=['post'], url_path='reschedule')

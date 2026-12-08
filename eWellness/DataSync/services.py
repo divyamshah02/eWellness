@@ -205,7 +205,7 @@ def _new_batch(token, data_type, vendor=None):
 
 # ------------------------------------------------------------------ push vendors (third party keys)
 def _resolve_service_categories(codes):
-    found = {c.code: c for c in ServiceCategory.objects.filter(code__in=codes, active=True)}
+    found = {c.code: c for c in ServiceCategory.objects.catalog().filter(code__in=codes, active=True)}
     missing = [c for c in codes if c not in found]
     if missing:
         raise _row_error('service_categories', 'unknown_service_category',
@@ -482,7 +482,7 @@ def get_batch(token, reference):
 def reference():
     return {
         'vendor_categories': common.choices(Vendor.CATEGORY_CHOICES),
-        'service_categories': [{'code': c.code, 'name': c.name} for c in ServiceCategory.objects.filter(active=True).order_by('display_order', 'name')],
+        'service_categories': [{'code': c.code, 'name': c.name} for c in ServiceCategory.objects.catalog().filter(active=True).order_by('display_order', 'name')],
         'test_categories': [{'slug': c.slug, 'name': c.name} for c in TestCategory.objects.filter(active=True).order_by('display_order', 'name')],
         'service_types': common.choices(VendorService.TYPE_CHOICES),
         'limits': {'max_vendors_per_request': schemas.MAX_VENDORS_PER_REQUEST,

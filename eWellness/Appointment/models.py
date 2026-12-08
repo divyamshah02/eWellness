@@ -35,7 +35,7 @@ class VendorAvailability(BaseModel):
 
     class Meta:
         ordering = ['vendor', 'weekday', 'start_time']
-        verbose_name_plural = 'Vendor availability'
+        verbose_name_plural = 'Care center availability'
         indexes = [models.Index(fields=['vendor', 'weekday', 'active'])]
 
     def __str__(self):
@@ -82,7 +82,7 @@ class Appointment(BaseModel):
     STATUS_EXPIRED = 'expired'
     STATUS_CHOICES = [
         (STATUS_PENDING_PAYMENT, 'Pending payment'),
-        (STATUS_AWAITING_VENDOR, 'Awaiting vendor acceptance'),
+        (STATUS_AWAITING_VENDOR, 'Awaiting care center acceptance'),
         (STATUS_CONFIRMED, 'Confirmed'),
         (STATUS_RESCHEDULE_PENDING, 'Reschedule pending confirmation'),
         (STATUS_COMPLETED, 'Completed'),
@@ -119,7 +119,7 @@ class Appointment(BaseModel):
     REPORT_CHOICES = [
         (REPORT_NOT_APPLICABLE, 'Not applicable'),
         (REPORT_PENDING, 'Report pending'),
-        (REPORT_UPLOADED, 'Uploaded by vendor'),
+        (REPORT_UPLOADED, 'Uploaded by care center'),
         (REPORT_RELEASED, 'Available to customer'),
     ]
 
@@ -181,6 +181,9 @@ class Appointment(BaseModel):
     cancelled_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
     cancellation_reason = models.CharField(max_length=255, blank=True)
+    cancelled_by_role = models.CharField(max_length=20, blank=True, help_text="customer, vendor or staff")
+    cancellation_charge = models.DecimalField(
+        max_digits=12, decimal_places=2, default=0, help_text="Kept from the refund when the customer cancelled.")
     slot_hold_expires_at = models.DateTimeField(null=True, blank=True)
 
     # Report summary (files live in Medical.MedicalDocument)

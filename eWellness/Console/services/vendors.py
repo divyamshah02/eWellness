@@ -176,7 +176,7 @@ def _apply_vendor(vendor, data):
 
 def _set_categories(vendor, ids):
     if ids is not None:
-        vendor.service_categories.set(ServiceCategory.objects.filter(pk__in=ids))
+        vendor.service_categories.set(ServiceCategory.objects.catalog().filter(pk__in=ids))
 
 
 @transaction.atomic
@@ -448,7 +448,7 @@ def options():
         'approvals': common.choices(Vendor.APPROVAL_CHOICES),
         'categories': common.choices(Vendor.CATEGORY_CHOICES),
         'sources': common.choices(Vendor.SOURCE_CHOICES),
-        'service_categories': [{'id': c.id, 'code': c.code, 'name': c.name} for c in ServiceCategory.objects.filter(active=True)],
+        'service_categories': [{'id': c.id, 'code': c.code, 'name': c.name} for c in ServiceCategory.objects.catalog().filter(active=True)],
         'test_categories': [{'id': c.id, 'name': c.name} for c in TestCategory.objects.filter(active=True)],
         'service_statuses': common.choices(VendorService.STATUS_CHOICES),
         'service_types': common.choices(VendorService.TYPE_CHOICES),

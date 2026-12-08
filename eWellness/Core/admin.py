@@ -28,10 +28,12 @@ class PlatformSettingAdmin(admin.ModelAdmin):
         ('Appointments', {'fields': (
             'require_vendor_acceptance', 'allow_multiple_services_per_appointment',
             'allow_customer_reschedule', 'customer_reschedule_needs_vendor_approval', 'allow_vendor_reschedule',
-            'vendor_reschedule_needs_customer_confirmation', 'reschedule_cutoff_hours',
+            'vendor_reschedule_needs_customer_confirmation', 'reschedule_cutoff_enabled', 'reschedule_cutoff_hours',
             'max_reschedules_per_appointment', 'slot_hold_minutes')}),
         ('Cancellation and refunds', {'fields': (
-            'free_cancellation_hours', 'late_cancellation_refund_percent', 'no_show_refund_percent')}),
+            'allow_customer_cancellation', 'cancellation_cutoff_enabled', 'cancellation_cutoff_hours',
+            'cancellation_charge_enabled', 'cancellation_charge_type', 'cancellation_charge_value',
+            'no_show_refund_percent')}),
         ('Payment link', {'fields': ('payment_link_expiry_hours',)}),
         ('Login and registration', {'fields': (
             'allow_self_registration', 'require_verification_for_self_registered',

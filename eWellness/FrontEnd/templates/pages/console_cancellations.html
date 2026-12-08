@@ -1,0 +1,25 @@
+{% extends 'layouts/console_page.html' %}
+{% load static %}
+
+{% block ccontent %}
+<div id="page" data-api="console-cancellation-api">
+  <div class="c-note">
+    When a customer cancels, the slot is freed straight away and the refund waits here. Pay the customer back, then open the booking and choose <b>Mark refund completed</b>. The customer sees the status on their account page.
+  </div>
+  <div id="counts"></div>
+  <div class="c-tabs" id="tabs" role="tablist" aria-label="Cancellation views">
+    <button type="button" class="c-tab is-active" data-state="pending" role="tab">Pending refunds</button>
+    <button type="button" class="c-tab" data-state="completed" role="tab">Refunded</button>
+    <button type="button" class="c-tab" data-state="none" role="tab">No refund due</button>
+    <button type="button" class="c-tab" data-state="" role="tab">All cancellations</button>
+  </div>
+  <form class="c-filters" id="filters" role="search"></form>
+  <section class="c-card">
+    <div class="c-card__head"><h2 id="list-title">Pending refunds</h2></div>
+    <div id="list"><div class="skeleton" style="height:240px;border-radius:14px"></div></div>
+    <div id="pager"></div>
+  </section>
+</div>
+{% endblock %}
+
+{% block cjs %}<script src="{% static 'js/ew-console-cancellations.js' %}"></script>{% endblock %}

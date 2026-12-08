@@ -6,11 +6,33 @@ from django.utils import timezone
 from utils.models import BaseModel
 
 
+class ServiceCategoryQuerySet(models.QuerySet):
+    def catalog(self):
+        """Categories care centers can actually offer. Coming soon and events tiles are not part of the catalog."""
+        return self.filter(kind=ServiceCategory.KIND_CATALOG)
+
+
 class ServiceCategory(BaseModel):
     """The tiles shown on the customer homepage:
-    OPD / IPD (info only) / DC Test / Dental Check-up / Eye Check-up."""
+    OPD / IPD (info only) / DC Test / Dental Check-up / Eye Check-up, plus coming soon and events tiles."""
+
+    KIND_CATALOG = 'catalog'
+    KIND_COMING_SOON = 'coming_soon'
+    KIND_EVENTS = 'events'
+    KIND_CHOICES = [
+        (KIND_CATALOG, 'Care center catalog'),
+        (KIND_COMING_SOON, 'Coming soon page'),
+        (KIND_EVENTS, 'Opens the events page'),
+    ]
+
+    objects = ServiceCategoryQuerySet.as_manager()
 
     code = models.SlugField(max_length=30, unique=True)
+    kind = models.CharField(
+        max_length=12, choices=KIND_CHOICES, default=KIND_CATALOG, db_index=True,
+        help_text="What the tile does. Only catalog categories can be offered by care centers.")
+    events_group = models.CharField(
+        max_length=20, blank=True, help_text="For events tiles: 'webinar' or 'wellness' to filter the events page.")
     name = models.CharField(max_length=100)
     short_description = models.CharField(max_length=255, blank=True)
     icon = models.CharField(max_length=60, blank=True, help_text="Icon class / key used by the frontend")
@@ -69,7 +91,7 @@ class PlatformSetting(models.Model):
     # --- Appointment rules ---
     require_vendor_acceptance = models.BooleanField(
         default=True,
-        help_text="ON: a paid appointment stays 'awaiting vendor acceptance' until the vendor accepts.",
+        help_text="ON: a paid appointment stays 'awaiting care center acceptance' until the care center accepts.",
     )
     allow_multiple_services_per_appointment = models.BooleanField(default=True)
     allow_customer_reschedule = models.BooleanField(default=True)
@@ -77,8 +99,12 @@ class PlatformSetting(models.Model):
         default=True,
         help_text="ON: when a customer picks a new time the partner must approve it. OFF: the new time applies at once.",
     )
-    allow_vendor_reschedule = models.BooleanField(default=True)
+    allow_vendor_reschedule = models.BooleanField(
+        default=True, help_text="ON: care centers can reschedule appointments. OFF: only the customer or staff can.")
     vendor_reschedule_needs_customer_confirmation = models.BooleanField(default=True)
+    reschedule_cutoff_enabled = models.BooleanField(
+        default=True, help_text="ON: rescheduling closes before the appointment (see the hours below). "
+                                "OFF: customers can reschedule at any time until the visit is marked.")
     reschedule_cutoff_hours = models.PositiveSmallIntegerField(
         default=4, help_text="Rescheduling is blocked within this many hours of the slot.")
     max_reschedules_per_appointment = models.PositiveSmallIntegerField(default=2)
@@ -86,10 +112,23 @@ class PlatformSetting(models.Model):
         default=15, help_text="How long a slot is held while the customer is paying in-app.")
 
     # --- Cancellation / refund rules ---
-    free_cancellation_hours = models.PositiveSmallIntegerField(
-        default=24, help_text="Cancel at least this many hours before the slot for a full refund.")
-    late_cancellation_refund_percent = models.PositiveSmallIntegerField(
-        default=0, validators=[MaxValueValidator(100)])
+    CHARGE_PERCENT = 'percent'
+    CHARGE_AMOUNT = 'amount'
+    CHARGE_CHOICES = [(CHARGE_PERCENT, 'Percentage of the amount paid'), (CHARGE_AMOUNT, 'Fixed amount (Rs)')]
+
+    allow_customer_cancellation = models.BooleanField(
+        default=True, help_text="ON: customers can cancel their own appointments.")
+    cancellation_cutoff_enabled = models.BooleanField(
+        default=True, help_text="ON: customers cannot cancel within the hours below of the appointment. "
+                                "OFF: they can cancel at any time until the visit is marked.")
+    cancellation_cutoff_hours = models.PositiveSmallIntegerField(
+        default=4, help_text="Cancelling is blocked within this many hours of the slot.")
+    cancellation_charge_enabled = models.BooleanField(
+        default=False, help_text="ON: a cancellation charge is kept from the refund. OFF: customers get a full refund.")
+    cancellation_charge_type = models.CharField(max_length=8, choices=CHARGE_CHOICES, default=CHARGE_PERCENT)
+    cancellation_charge_value = models.DecimalField(
+        max_digits=10, decimal_places=2, default=0, validators=[MinValueValidator(0)],
+        help_text="Percentage (0 to 100) or rupee amount, depending on the type above.")
     no_show_refund_percent = models.PositiveSmallIntegerField(
         default=0, validators=[MaxValueValidator(100)])
 

@@ -133,5 +133,5 @@ def event_registered(registration):
     _send_all(compose.compose_event_registered(registration))
 
 
-def appointment_cancelled(appointment, refund_pending):
-    _send_all(compose.compose_cancelled(appointment, refund_pending))
+def appointment_cancelled(appointment, refund_pending, refund_amount=None):
+    _send_all(compose.compose_cancelled(appointment, refund_pending, refund_amount))

@@ -159,7 +159,8 @@ a.c-kpi:hover { color: var(--ew-ink); transform: translateY(-2px); box-shadow: 0
 .c-setting:last-child { border: 0; }
 .c-setting b { display: block; font-size: .9rem; }
 .c-setting small { color: var(--ew-muted); font-weight: 600; }
-.c-setting .form-control { max-width: 200px; border-radius: 10px; }
+.c-setting .form-control, .c-setting .form-select { max-width: 260px; border-radius: 10px; }
+.c-setting.is-off { opacity: .55; }
 .c-savebar { position: sticky; bottom: 0; background: var(--ew-surface); padding: .8rem 1rem; box-shadow: 0 -6px 20px rgba(7, 15, 96, .08); border-radius: 16px; display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
 
 /* book on behalf of a customer */

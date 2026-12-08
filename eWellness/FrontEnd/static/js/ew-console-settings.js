@@ -73,11 +73,16 @@
   function field(it) {
     const id = 's-' + it.name;
     const help = it.help ? '<div class="form-text">' + esc(it.help) + '</div>' : '';
+    const dep = it.depends_on ? ' data-depends="' + esc(it.depends_on) + '"' : '';
+    if (it.kind === 'choice') {
+      return '<div class="c-setting"' + dep + '><label for="' + id + '">' + esc(it.label) + '</label><select class="form-select" id="' + id + '" data-s="' + it.name + '" data-kind="choice">' +
+        it.choices.map(function (o) { return '<option value="' + esc(o.value) + '"' + (o.value === it.value ? ' selected' : '') + '>' + esc(o.label) + '</option>'; }).join('') + '</select>' + help + '</div>';
+    }
     if (it.kind === 'bool') {
-      return '<div class="c-setting"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="' + id + '" data-s="' + it.name + '" data-kind="bool"' + (it.value ? ' checked' : '') + '><label class="form-check-label" for="' + id + '">' + esc(it.label) + '</label></div>' + help + '</div>';
+      return '<div class="c-setting"' + dep + '><div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="' + id + '" data-s="' + it.name + '" data-kind="bool"' + (it.value ? ' checked' : '') + '><label class="form-check-label" for="' + id + '">' + esc(it.label) + '</label></div>' + help + '</div>';
     }
     const type = it.kind === 'text' ? 'text' : 'number';
-    return '<div class="c-setting"><label for="' + id + '">' + esc(it.label) + '</label><input class="form-control" id="' + id + '" type="' + type + '"' + (it.kind === 'decimal' ? ' step="0.01"' : '') + ' data-s="' + it.name + '" data-kind="' + it.kind + '" value="' + esc(it.value == null ? '' : it.value) + '">' + help + '</div>';
+    return '<div class="c-setting"' + dep + '><label for="' + id + '">' + esc(it.label) + '</label><input class="form-control" id="' + id + '" type="' + type + '"' + (it.kind === 'decimal' ? ' step="0.01"' : '') + ' data-s="' + it.name + '" data-kind="' + it.kind + '" value="' + esc(it.value == null ? '' : it.value) + '">' + help + '</div>';
   }
 
   async function renderPlatform() {
@@ -90,7 +95,18 @@
       '<div class="c-savebar"><span class="text-muted small">Last saved ' + (d.updated_at ? C.dateTime(d.updated_at) + ' by ' + esc(d.updated_by) : 'never') +
       '</span><button type="submit" class="c-btn">Save settings</button></div></form>';
     applyPlatformSearch();
-    document.getElementById('settings-form').addEventListener('submit', async function (e) {
+    const form = document.getElementById('settings-form');
+    function syncDependents() {
+      C.$$('[data-depends]', form).forEach(function (row) {
+        const switchEl = document.getElementById('s-' + row.dataset.depends);
+        const off = !!switchEl && !switchEl.checked;
+        row.classList.toggle('is-off', off);
+        C.$$('input, select', row).forEach(function (input) { input.disabled = off; });
+      });
+    }
+    form.addEventListener('change', function (e) { if (e.target.type === 'checkbox') syncDependents(); });
+    syncDependents();
+    form.addEventListener('submit', async function (e) {
       e.preventDefault();
       const body = {};
       C.$$('[data-s]', e.target).forEach(function (i) { body[i.dataset.s] = i.dataset.kind === 'bool' ? i.checked : i.value; });

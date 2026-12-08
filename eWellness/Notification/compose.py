@@ -502,13 +502,20 @@ def compose_event_registered(registration):
     return [_message('customer', customer, _text(customer, 'email'), f'Registered: {event.title} on {day}', content, 'event_registered_customer')]
 
 
-def compose_cancelled(appointment, refund_pending):
+def compose_cancelled(appointment, refund_pending, refund_amount=None):
     ref, customer = appointment.reference_number, appointment.customer
     day, time = _day_and_time(appointment)
     reason = _text(appointment, 'cancellation_reason')
-    refund = Decimal(appointment.amount_paid) - Decimal(appointment.amount_refunded or 0)
+    if refund_amount is not None:
+        refund = Decimal(refund_amount)
+    else:
+        refund = Decimal(appointment.amount_paid) - Decimal(appointment.amount_refunded or 0)
+    charge = Decimal(getattr(appointment, 'cancellation_charge', 0) or 0)
+    by_customer = getattr(appointment, 'cancelled_by_role', '') == 'customer'
     rows = [('Booking reference', ref), ('Care Center', _place_name(appointment)), ('Date', day), ('Time', time),
             ('Tests', _test_names(appointment)), ('Reason', reason)]
+    if charge > 0:
+        rows.append(('Cancellation charge', _money(charge)))
     sections = [('Cancelled booking', rows)]
     intro = [f'Hi {_first_name(customer)}, your booking {ref} with {appointment.vendor.name} on {day} was cancelled.']
     if refund_pending and refund > 0:
@@ -531,7 +538,8 @@ def compose_cancelled(appointment, refund_pending):
         'preheader': f'Booking {ref} on {day} was cancelled.',
         'badge': ('Cancelled', 'danger'),
         'heading': 'A booking was cancelled',
-        'intro': [f'Booking {ref} on {day} at {time} was cancelled by our team. You do not need to do anything.'],
+        'intro': [f'Booking {ref} on {day} at {time} was cancelled by {"the customer" if by_customer else "our team"}. '
+                  'The slot is free again and you do not need to do anything.'],
         'sections': [('Cancelled booking', [('Booking reference', ref), ('Patient', _patient(appointment)), ('Reason', reason)])],
         'show_help': False,
     }

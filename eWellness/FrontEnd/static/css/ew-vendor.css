@@ -5,6 +5,7 @@
 
 .v-banner { display: flex; gap: .75rem; align-items: flex-start; padding: .9rem 1rem; border-radius: var(--ew-radius); background: #fff1d6; color: #6b4600; font-weight: 600; margin-bottom: 1rem; }
 .v-banner i { font-size: 1.25rem; }
+.v-banner.is-bad { background: #fde6e6; color: #a32121; }
 
 .v-kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: .75rem; margin-bottom: 1rem; }
 .v-kpi { display: flex; flex-direction: column; gap: .15rem; padding: .95rem 1rem; background: var(--ew-surface); border-radius: var(--ew-radius); box-shadow: var(--ew-shadow); color: var(--ew-ink); }

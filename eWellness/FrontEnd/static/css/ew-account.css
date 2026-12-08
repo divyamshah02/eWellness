@@ -50,3 +50,17 @@ a.btn-book { display: inline-flex; align-items: center; justify-content: center;
 .help-block h3 { font-size: 1rem; margin: 0 0 .25rem; }
 .help-block p { margin: 0 0 .75rem; color: var(--ew-muted); font-weight: 600; font-size: .9375rem; }
 .help-block .action-row { margin-top: 0; }
+
+/* Refunds on the account page */
+.refund-list { display: flex; flex-direction: column; gap: .75rem; }
+.refund-item { display: flex; flex-direction: column; gap: .2rem; padding: .85rem 1rem; border-radius: 14px; background: var(--ew-navy-50); color: var(--ew-ink); text-decoration: none; }
+.refund-item:hover { background: var(--ew-navy-100); }
+.refund-item:focus-visible { outline: 3px solid var(--ew-navy); outline-offset: 2px; }
+.refund-item__top { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.refund-item__top strong { overflow-wrap: anywhere; }
+.refund-item small { color: var(--ew-muted); font-weight: 600; }
+.refund-item p { margin: .25rem 0 0; font-weight: 600; font-size: .9375rem; line-height: 1.45; }
+.refund-tag { flex: none; }
+.refund-tag.is-pending { background: #8a5a00; }
+.refund-tag.is-failed { background: var(--ew-red); }
+.refund-tag.is-none { background: var(--ew-muted); }

@@ -1,14 +1,14 @@
 from django.conf import settings
 from django.contrib.auth import logout
 from django.http import FileResponse
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.decorators import method_decorator
 from django.views import View
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.generic import TemplateView
 
-from Core.models import PlatformSetting
+from Core.models import PlatformSetting, ServiceCategory
 from DataSync import docs as api_docs
 from Payment import services as payment_services
 from UserDetail import services as user_services
@@ -190,6 +190,19 @@ class CustomerEventsView(CustomerPageView):
     active_nav = 'events'
 
 
+class CustomerComingSoonView(CustomerPageView):
+    """Tile for a service we have not launched yet. Tells the customer we are working on reaching their area."""
+    template_name = 'pages/customer_coming_soon.html'
+    active_nav = 'home'
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        category = get_object_or_404(ServiceCategory, code=self.kwargs['code'], kind=ServiceCategory.KIND_COMING_SOON, active=True)
+        location = self.request.session.get('ew_location') or {}
+        context.update({'category': category, 'area': location.get('label', ''), 'page_title': f'{category.name} coming soon'})
+        return context
+
+
 class CustomerAccountView(CustomerPageView):
     template_name = 'pages/customer_account.html'
     page_title = 'My account'
@@ -285,6 +298,7 @@ CONSOLE_SECTIONS = [
     ('appointments', 'Appointments', 'bi-calendar2-check', 'staff-appointments', 'manage_appointments'),
     ('book', 'Book for customer', 'bi-telephone-plus', 'staff-book', 'manage_appointments'),
     ('finance', 'Finance', 'bi-wallet2', 'staff-finance', 'view_finance'),
+    ('cancellations', 'Cancellations', 'bi-x-octagon', 'staff-cancellations', 'view_finance'),
     ('events', 'Events', 'bi-calendar-event', 'staff-events', 'manage_events'),
     ('people', 'People', 'bi-people', 'staff-people', 'manage_customers'),
     ('vendors', 'Vendors and tests', 'bi-hospital', 'staff-vendors', 'manage_vendors'),
@@ -350,6 +364,12 @@ class StaffFinanceView(StaffPageView):
     template_name = 'pages/console_finance.html'
     page_title = 'Finance'
     active_nav = 'finance'
+
+
+class StaffCancellationsView(StaffPageView):
+    template_name = 'pages/console_cancellations.html'
+    page_title = 'Cancellations and refunds'
+    active_nav = 'cancellations'
 
 
 class StaffPeopleView(StaffPageView):

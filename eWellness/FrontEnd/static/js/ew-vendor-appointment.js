@@ -68,10 +68,15 @@
         'Current: <s>' + esc(pr.old_date_label) + ', ' + esc(pr.old_time) + '</s><br>' +
         (pr.by === 'customer' ? 'Requested: <b>' : 'Proposed: <b>') + esc(pr.date_label) + ', ' + esc(pr.time) + '</b>' +
         (pr.reason ? '<br>Reason: ' + esc(pr.reason) : '') + '</div></div>' : '';
+    const cancelled = d.cancellation
+      ? '<div class="v-banner is-bad"><i class="bi bi-x-circle"></i><div><strong>Cancelled by ' + esc(d.cancellation.by_label) + '</strong>' +
+        (d.cancellation.at ? '<br>' + esc(d.cancellation.at) : '') +
+        (d.cancellation.reason ? '<br>Reason: ' + esc(d.cancellation.reason) : '') +
+        '<br>The slot is free again. You do not need to do anything.</div></div>' : '';
     const reschedInfo = d.reschedule_count ? '<p class="v-help">Rescheduled ' + d.reschedule_count + ' time(s). Originally ' + esc(d.original) + '.</p>' : '';
 
     const main =
-      pending +
+      cancelled + pending +
       actionsPanel(d.actions) +
       panel('Visit Details', rows([
         ['Date', esc(d.date_label)], ['Time', esc(d.time)],

@@ -34,7 +34,7 @@
   var SERVICE_ICONS = { test: 'bi-clipboard2-pulse', package: 'bi-box2-heart', consultation: 'bi-heart-pulse', checkup: 'bi-clipboard2-check' };
 
   function esc(value) {
-    if (value == "Awaiting vendor acceptance") {value = "Awaiting"};
+    if (value == "Awaiting care center acceptance") {value = "Awaiting"};
     return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
@@ -113,8 +113,8 @@
   function renderCategories(list) {
     if (!list.length) { el.categories.innerHTML = ''; return; }
     el.categories.innerHTML = list.map(function (c) {
-      return '<a class="category-tile" href="/customer/nearby/?category=' + encodeURIComponent(c.code) + '">' +
-        (c.is_bookable ? '' : '<span class="category-tile__tag">Enquiry</span>') +
+      return '<a class="category-tile" href="' + esc(c.href) + '">' +
+        (c.kind === 'catalog' && !c.is_bookable ? '<span class="category-tile__tag">Enquiry</span>' : '') +
         '<span class="category-tile__icon"><i class="bi ' + esc(c.icon || 'bi-heart-pulse') + '"></i></span>' +
         '<span>' + esc(c.name) + '</span></a>';
     }).join('');

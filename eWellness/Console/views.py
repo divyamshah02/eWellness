@@ -13,7 +13,8 @@ from utils.responses import success_response
 
 from . import common
 from .services import (
-    appointments, approvals, booking, dashboard, events, finance, imports, partners, people, platform, vendors,
+    appointments, approvals, booking, cancellations, dashboard, events, finance, imports, partners, people, platform,
+    vendors,
 )
 
 XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
@@ -139,6 +140,23 @@ class ConsoleBookingViewSet(ConsoleBaseViewSet):
     def send_link(self, request):
         return success_response(booking.send_link(
             request.user, _id(request, 'appointment_id'), request.data.get('channel'), _origin(request)))
+
+
+class ConsoleCancellationViewSet(ConsoleBaseViewSet):
+    """Cancelled bookings and the refunds customers are waiting for. Refunds are money, so it follows the finance permission."""
+
+    @staff_action(StaffProfile.PERM_FINANCE)
+    def summary(self, request):
+        return success_response(cancellations.summary())
+
+    @staff_action(StaffProfile.PERM_FINANCE)
+    def listing(self, request):
+        return success_response(cancellations.listing(request.query_params))
+
+    @staff_action(StaffProfile.PERM_FINANCE, ('post',), 'complete-refund')
+    def complete_refund(self, request):
+        return success_response(cancellations.complete_refund(
+            request.user, _id(request, 'appointment_id'), request.data.get('reference', '')))
 
 
 class ConsoleFinanceViewSet(ConsoleBaseViewSet):

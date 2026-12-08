@@ -21,12 +21,18 @@ from Vendor.models import Vendor
 VENDOR_SHARE = Decimal('0.70')
 GST_PERCENT = Decimal('18')
 
+# (code, name, description, icon, bookable, order, kind, events group). The order is the order of the home tiles.
+# Coming soon tiles open a "coming to your area" page, events tiles open the events page.
 SERVICE_CATEGORIES = [
-    ('opd', 'Doctor Consultation (OPD)', 'OPD visits with general and specialist doctors', 'bi-heart-pulse', True, 1),
-    ('dc-test', 'Diagnostic Tests', 'Blood, radiology and full-body health check-ups', 'bi-droplet-half', True,2),
-    ('ipd', 'Hospitalization', 'Find hospitals, beds and cashless facilities', 'bi-hospital', False, 3),
-    ('eye-checkup', 'Eye Check-up', 'Vision tests and retina screening', 'bi-eye', True, 4),
-    ('dental-checkup', 'Dental Check-up', 'Cleaning, scaling and oral health screening', 'bi-emoji-smile', True, 5),
+    ('opd', 'Doctor Consultation (OPD)', 'OPD visits with general and specialist doctors', 'bi-heart-pulse', True, 1, 'catalog', ''),
+    ('dc-test', 'Diagnostic Tests', 'Blood, radiology and full-body health check-ups', 'bi-droplet-half', True, 2, 'catalog', ''),
+    ('ipd', 'Hospitalization', 'Find hospitals, beds and cashless facilities', 'bi-hospital', False, 3, 'catalog', ''),
+    ('eye-checkup', 'Eye Check-up', 'Vision tests and retina screening', 'bi-eye', True, 4, 'catalog', ''),
+    ('dental-checkup', 'Dental Check-up', 'Cleaning, scaling and oral health screening', 'bi-emoji-smile', True, 5, 'catalog', ''),
+    ('ambulance', 'Ambulance', 'Emergency and patient transfer ambulances', 'bi-truck', False, 6, 'coming_soon', ''),
+    ('webinar', 'Webinars', 'Live health talks with doctors and experts', 'bi-camera-video', False, 7, 'events', 'webinar'),
+    ('wellness-program', 'Wellness Program', 'Yoga, health camps and wellness workshops', 'bi-flower1', False, 8, 'events', 'wellness'),
+    ('pharmacy', 'Pharmacy', 'Medicines delivered to your door', 'bi-capsule', False, 9, 'coming_soon', ''),
 ]
 
 # (name, code, test category, type, test price before GST (what the customer pays), mrp factor, fasting, sample, tat hours, home collection, gst%)
@@ -156,10 +162,11 @@ class Command(BaseCommand):
 
     def _service_categories(self):
         result = {}
-        for code, name, description, icon, bookable, order in SERVICE_CATEGORIES:
+        for code, name, description, icon, bookable, order, kind, events_group in SERVICE_CATEGORIES:
             category, _ = ServiceCategory.objects.update_or_create(
                 code=code, defaults={'name': name, 'short_description': description, 'icon': icon,
-                                     'is_bookable': bookable, 'display_order': order, 'active': True})
+                                     'is_bookable': bookable, 'display_order': order, 'active': True,
+                                     'kind': kind, 'events_group': events_group})
             result[code] = category
         return result
 

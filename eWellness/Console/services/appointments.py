@@ -231,6 +231,7 @@ def cancel(user, appointment_id, reason, refund=True, notify=True):
     a.status = Appointment.STATUS_CANCELLED
     a.cancelled_at = timezone.now()
     a.cancelled_by = user
+    a.cancelled_by_role = 'staff'
     a.cancellation_reason = reason
     a.slot_hold_expires_at = None
     a.save()

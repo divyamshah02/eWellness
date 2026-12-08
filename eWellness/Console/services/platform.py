@@ -9,12 +9,14 @@ from Core.models import ActivityLog, Branch, PlatformSetting, ServiceCategory
 GROUPS = [
     ('Vendor data approval', ['auto_approve_vendor_data', 'auto_approve_partner_vendors']),
     ('Booking and rescheduling', [
-        'allow_multiple_services_per_appointment', 'allow_customer_reschedule', 'allow_vendor_reschedule',
-        'vendor_reschedule_needs_customer_confirmation', 'reschedule_cutoff_hours', 'max_reschedules_per_appointment',
-        'slot_hold_minutes']),
+        'allow_multiple_services_per_appointment', 'allow_customer_reschedule',
+        'customer_reschedule_needs_vendor_approval', 'allow_vendor_reschedule',
+        'vendor_reschedule_needs_customer_confirmation', 'reschedule_cutoff_enabled', 'reschedule_cutoff_hours',
+        'max_reschedules_per_appointment', 'slot_hold_minutes']),
     ('Cancellation and refunds', [
-        'free_cancellation_hours', 'late_cancellation_refund_percent', 'no_show_refund_percent',
-        'payment_link_expiry_hours']),
+        'allow_customer_cancellation', 'cancellation_cutoff_enabled', 'cancellation_cutoff_hours',
+        'cancellation_charge_enabled', 'cancellation_charge_type', 'cancellation_charge_value',
+        'no_show_refund_percent', 'payment_link_expiry_hours']),
     ('Sign in and accounts', [
         'allow_self_registration', 'require_verification_for_self_registered', 'otp_expiry_minutes',
         'otp_max_attempts', 'passcode_max_attempts', 'passcode_lock_minutes']),
@@ -24,12 +26,41 @@ GROUPS = [
 ]
 SKIP = {'id', 'updated_at', 'updated_by', 'require_vendor_acceptance'}
 
+LABELS = {
+    'allow_customer_reschedule': 'Let customers reschedule',
+    'customer_reschedule_needs_vendor_approval': 'Customer reschedules need care center approval',
+    'allow_vendor_reschedule': 'Let care centers reschedule appointments',
+    'vendor_reschedule_needs_customer_confirmation': 'Care center reschedules need customer confirmation',
+    'reschedule_cutoff_enabled': 'Use a reschedule cutoff',
+    'reschedule_cutoff_hours': 'Reschedule cutoff hours',
+    'allow_customer_cancellation': 'Let customers cancel appointments',
+    'cancellation_cutoff_enabled': 'Use a cancellation cutoff',
+    'cancellation_cutoff_hours': 'Cancellation cutoff hours',
+    'cancellation_charge_enabled': 'Charge for cancellations',
+    'cancellation_charge_type': 'Cancellation charge type',
+    'cancellation_charge_value': 'Cancellation charge (percentage or Rs)',
+    'auto_approve_vendor_data': 'Auto approve care center tests and prices',
+    'auto_approve_partner_vendors': 'Auto approve care centers pushed by partners',
+}
+
+# Inputs that only matter while their switch is on. The page greys them out when the switch is off.
+DEPENDS_ON = {
+    'reschedule_cutoff_hours': 'reschedule_cutoff_enabled',
+    'cancellation_cutoff_hours': 'cancellation_cutoff_enabled',
+    'cancellation_charge_type': 'cancellation_charge_enabled',
+    'cancellation_charge_value': 'cancellation_charge_enabled',
+    'customer_reschedule_needs_vendor_approval': 'allow_customer_reschedule',
+    'vendor_reschedule_needs_customer_confirmation': 'allow_vendor_reschedule',
+}
+
 
 def _fields():
     return {f.name: f for f in PlatformSetting._meta.fields if f.name not in SKIP}
 
 
 def _kind(field):
+    if field.choices:
+        return 'choice'
     if isinstance(field, models.BooleanField):
         return 'bool'
     if isinstance(field, models.DecimalField):
@@ -52,10 +83,14 @@ def get_settings():
             if not f:
                 continue
             value = getattr(setting, name)
-            items.append({
-                'name': name, 'kind': _kind(f), 'label': name.replace('_', ' ').capitalize(),
+            item = {
+                'name': name, 'kind': _kind(f), 'label': LABELS.get(name) or name.replace('_', ' ').capitalize(),
                 'help': f.help_text, 'value': float(value) if isinstance(value, Decimal) else value,
-            })
+                'depends_on': DEPENDS_ON.get(name, ''),
+            }
+            if f.choices:
+                item['choices'] = [{'value': v, 'label': l} for v, l in f.choices]
+            items.append(item)
         if items:
             out.append({'title': title, 'items': items})
     return {'groups': out, 'updated_at': common.iso(setting.updated_at),
@@ -71,7 +106,11 @@ def update_settings(actor, data):
         if not f:
             continue
         kind = _kind(f)
-        if kind == 'bool':
+        if kind == 'choice':
+            value = (value or '').strip()
+            if value not in {v for v, _ in f.choices}:
+                raise common.ServiceError(f"Choose a valid option for {LABELS.get(name, name.replace('_', ' '))}.")
+        elif kind == 'bool':
             value = bool(value)
         elif kind == 'decimal':
             value = common.dec(value)
@@ -87,6 +126,8 @@ def update_settings(actor, data):
         if getattr(setting, name) != value:
             changed.append(name)
             setattr(setting, name, value)
+    if setting.cancellation_charge_type == PlatformSetting.CHARGE_PERCENT and setting.cancellation_charge_value > 100:
+        raise common.ServiceError('A cancellation charge percentage cannot be more than 100.')
     setting.updated_by = actor
     common.save_clean(setting, exclude=['updated_by'])
     if changed:

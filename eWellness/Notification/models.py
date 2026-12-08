@@ -22,7 +22,7 @@ class Notification(models.Model):
     TYPE_CHOICES = [
         (TYPE_ACCOUNT, 'Account'), (TYPE_APPOINTMENT, 'Appointment'), (TYPE_RESCHEDULE, 'Reschedule'),
         (TYPE_PAYMENT, 'Payment'), (TYPE_PAYMENT_LINK, 'Payment link'), (TYPE_VISIT, 'Visit status'),
-        (TYPE_REPORT, 'Report'), (TYPE_EVENT, 'Event'), (TYPE_VENDOR, 'Vendor'), (TYPE_SYSTEM, 'System'),
+        (TYPE_REPORT, 'Report'), (TYPE_EVENT, 'Event'), (TYPE_VENDOR, 'Care center'), (TYPE_SYSTEM, 'System'),
     ]
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='notifications')

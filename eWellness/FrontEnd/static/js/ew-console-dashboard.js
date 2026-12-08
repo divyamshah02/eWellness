@@ -51,7 +51,7 @@
       { label: 'Completed', value: k.completed, icon: 'bi-check2-circle' },
       { label: 'Cancelled / no-show', value: k.cancelled, icon: 'bi-x-circle' },
       { label: 'Today\'s visits', value: k.today, icon: 'bi-clock-history', href: root.dataset.appointmentsUrl + '?date_from=' + C.today() + '&date_to=' + C.today() },
-      { label: 'Waiting for vendor', value: k.awaiting_vendor, icon: 'bi-hourglass-split', alert: k.awaiting_vendor > 0, href: root.dataset.appointmentsUrl + '?status=awaiting_vendor' },
+      { label: 'Waiting for care center', value: k.awaiting_vendor, icon: 'bi-hourglass-split', alert: k.awaiting_vendor > 0, href: root.dataset.appointmentsUrl + '?status=awaiting_vendor' },
       { label: 'Reports pending', value: k.reports_pending, icon: 'bi-file-earmark-medical', alert: k.reports_pending > 0, href: root.dataset.appointmentsUrl + '?report_status=pending' },
       { label: 'New customers', value: k.new_customers, icon: 'bi-person-plus' },
       { label: 'Active vendors', value: k.active_vendors, icon: 'bi-buildings' },
@@ -79,7 +79,7 @@
       ['Tests awaiting approval', a.pending_tests, root.dataset.approvalsUrl],
       ['Vendors awaiting approval', a.pending_vendors, root.dataset.approvalsUrl],
       ['Data uploads awaiting approval', a.pending_batches, root.dataset.approvalsUrl],
-      ['Bookings waiting for vendor', a.awaiting_vendor, root.dataset.appointmentsUrl + '?status=awaiting_vendor'],
+      ['Bookings waiting for care center', a.awaiting_vendor, root.dataset.appointmentsUrl + '?status=awaiting_vendor'],
       ['Reports pending', a.reports_pending, root.dataset.appointmentsUrl + '?report_status=pending'],
       ['Refunds pending', a.refunds_pending, root.dataset.appointmentsUrl + '?payment_status=refund_pending'],
     ];

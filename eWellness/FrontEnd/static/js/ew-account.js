@@ -15,6 +15,22 @@
     return links.join('');
   }
 
+  function refundsPanel(list) {
+    if (!list || !list.length) return '';
+    return '<section class="panel mt-3"><h2>Refunds</h2><div class="refund-list">' + list.map(function (r) {
+      const note = r.state === 'completed'
+        ? 'Refunded ' + EW.rupee(r.amount) + (r.completed_on ? ' on ' + r.completed_on : '') + (r.transaction_ref ? ' &middot; Ref ' + esc(r.transaction_ref) : '')
+        : r.state === 'pending' ? EW.rupee(r.amount) + ' is on its way to your original payment method, usually within 5 to 7 working days'
+        : r.state === 'failed' ? 'We could not complete this refund yet. Our team will contact you'
+        : 'No refund due';
+      return '<a class="refund-item" href="/customer/appointment/' + r.id + '/">' +
+        '<div class="refund-item__top"><strong>' + esc(r.vendor_name) + '</strong><span class="refund-status__tag refund-tag is-' + esc(r.state) + '">' + esc(r.label) + '</span></div>' +
+        '<small>Booking ' + esc(r.reference) + ' &middot; Cancelled ' + esc(r.cancelled_on) + '</small>' +
+        '<small>Paid ' + EW.rupee(r.paid) + (r.charge > 0 ? ' &middot; Cancellation charge ' + EW.rupee(r.charge) : '') + '</small>' +
+        '<p>' + note + '</p></a>';
+    }).join('') + '</div></section>';
+  }
+
   function render(p) {
     body.innerHTML =
       '<section class="profile-card">' +
@@ -29,7 +45,7 @@
       '<a class="link-row" href="/customer/appointments/"><i class="bi bi-calendar2-check"></i><span>My appointments<small>Reschedule or view details</small></span><i class="bi bi-chevron-right"></i></a>' +
       '<a class="link-row" href="/customer/events/"><i class="bi bi-calendar-event"></i><span>Wellness events<small>Camps and webinars</small></span><i class="bi bi-chevron-right"></i></a>' +
       '<a class="link-row" href="/customer/nearby/"><i class="bi bi-geo-alt"></i><span>Nearby care centers<small>Labs, clinics and hospitals</small></span><i class="bi bi-chevron-right"></i></a>' +
-      '</div></section>' +
+      '</div></section>' + refundsPanel(p.refunds) +
 
       '<section class="panel"><h2>Edit profile</h2><form id="profile-form" class="form-grid" novalidate>' +
       '<div><label class="form-label" for="pf-first">First name</label><input class="form-control" id="pf-first" name="first_name" value="' + esc(p.first_name) + '" autocomplete="given-name" required></div>' +

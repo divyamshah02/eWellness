@@ -12,6 +12,17 @@
   let support = {};
   let openId = null;
 
+  // The Webinars and Wellness Program tiles on the home page open this page with ?group=
+  const GROUPS = {
+    webinar: { title: 'Webinars', sub: 'Live health talks with doctors and experts', noun: 'webinars', test: function (e) { return e.event_type === 'webinar'; } },
+    wellness: { title: 'Wellness Program', sub: 'Yoga, health camps and wellness workshops', noun: 'wellness programs', test: function (e) { return e.event_type !== 'webinar'; } },
+  };
+  const group = EW.param('group');
+
+  function filtered() {
+    return GROUPS[group] ? events.filter(GROUPS[group].test) : events;
+  }
+
   function badge(e) {
     const r = e.registration;
     if (!r) return '';
@@ -167,11 +178,18 @@
     }
     events = res.data.events;
     support = res.data.support || {};
-    if (!events.length) {
-      list.innerHTML = '<div class="empty-state"><i class="bi bi-calendar-event"></i>No upcoming events right now. Please check back soon.</div>';
+    const shown = filtered();
+    if (GROUPS[group]) {
+      document.getElementById('events-title').textContent = GROUPS[group].title;
+      document.getElementById('events-sub').textContent = GROUPS[group].sub;
+    }
+    if (!shown.length) {
+      list.innerHTML = '<div class="empty-state"><i class="bi bi-calendar-event"></i>' +
+        (GROUPS[group] ? 'No upcoming ' + GROUPS[group].noun + ' right now. Please check back soon.' : 'No upcoming events right now. Please check back soon.') +
+        (GROUPS[group] && events.length ? '<div><a class="btn btn-ew-outline" href="' + esc(root.dataset.all) + '">See all events</a></div>' : '') + '</div>';
       return;
     }
-    list.innerHTML = events.map(card).join('');
+    list.innerHTML = shown.map(card).join('');
     if (silent) return;
     const paid = EW.param('paid');
     if (paid) EW.toast('Payment received. Your seat is confirmed (' + paid + ').');

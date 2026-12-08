@@ -2,7 +2,8 @@ from django.urls import include, path
 from rest_framework.routers import SimpleRouter
 
 from .views import (
-    ConsoleAppointmentViewSet, ConsoleApprovalViewSet, ConsoleBookingViewSet, ConsoleDashboardViewSet, ConsoleEventViewSet,
+    ConsoleAppointmentViewSet, ConsoleApprovalViewSet, ConsoleBookingViewSet, ConsoleCancellationViewSet,
+    ConsoleDashboardViewSet, ConsoleEventViewSet,
     ConsoleFinanceViewSet, ConsoleImportViewSet, ConsolePartnerViewSet, ConsolePeopleViewSet, ConsoleSettingsViewSet,
     ConsoleVendorViewSet,
 )
@@ -12,6 +13,7 @@ router.register(r'console-dashboard-api', ConsoleDashboardViewSet, basename='con
 router.register(r'console-appointment-api', ConsoleAppointmentViewSet, basename='console-appointment-api')
 router.register(r'console-booking-api', ConsoleBookingViewSet, basename='console-booking-api')
 router.register(r'console-finance-api', ConsoleFinanceViewSet, basename='console-finance-api')
+router.register(r'console-cancellation-api', ConsoleCancellationViewSet, basename='console-cancellation-api')
 router.register(r'console-people-api', ConsolePeopleViewSet, basename='console-people-api')
 router.register(r'console-vendor-api', ConsoleVendorViewSet, basename='console-vendor-api')
 router.register(r'console-approval-api', ConsoleApprovalViewSet, basename='console-approval-api')

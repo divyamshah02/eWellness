@@ -112,7 +112,7 @@ def _allowed_values(ws, kind):
     if kind == 'vendors':
         for value, label in Vendor.CATEGORY_CHOICES:
             ws.append(['Category', value, label])
-        for cat in ServiceCategory.objects.filter(active=True).order_by('display_order', 'name'):
+        for cat in ServiceCategory.objects.catalog().filter(active=True).order_by('display_order', 'name'):
             ws.append(['Service categories', cat.code, cat.name])
         ws.append(['GST registered', 'yes / no', ''])
     else:
@@ -225,7 +225,7 @@ def _vendor_payload(row):
     data['gst_registered'] = row['gst_registered'].lower() in ('yes', 'y', 'true', '1')
     codes = [c.strip().lower() for c in row['service_categories'].split(',') if c.strip()]
     if codes:
-        found = {c.code: c.id for c in ServiceCategory.objects.filter(code__in=codes)}
+        found = {c.code: c.id for c in ServiceCategory.objects.catalog().filter(code__in=codes)}
         missing = [c for c in codes if c not in found]
         if missing:
             raise ServiceError(f"Unknown service category: {', '.join(missing)}.")

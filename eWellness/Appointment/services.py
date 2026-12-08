@@ -47,7 +47,7 @@ def _live_services(vendor):
 def _category_chips():
     return [
         {'code': c.code, 'name': c.name}
-        for c in ServiceCategory.objects.filter(active=True).order_by('display_order', 'name')
+        for c in ServiceCategory.objects.catalog().filter(active=True).order_by('display_order', 'name')
     ]
 
 
@@ -371,11 +371,90 @@ def _reschedule_state(appointment, config):
         return False, 'Rescheduling is not available.'
     if appointment.status not in (Appointment.STATUS_AWAITING_VENDOR, Appointment.STATUS_CONFIRMED):
         return False, 'This appointment can no longer be rescheduled.'
+    if appointment.visit_status == Appointment.VISIT_VISITED:
+        return False, 'This visit has already been marked, so it can no longer be rescheduled.'
     if appointment.reschedule_count >= config.max_reschedules_per_appointment:
         return False, f'You can reschedule an appointment only {config.max_reschedules_per_appointment} times.'
-    if appointment.starts_at - timedelta(hours=config.reschedule_cutoff_hours) <= timezone.now():
+    # With the cutoff switched off a customer can still reschedule after the start time, until the visit is marked.
+    if config.reschedule_cutoff_enabled and appointment.starts_at - timedelta(hours=config.reschedule_cutoff_hours) <= timezone.now():
         return False, f'Rescheduling closes {config.reschedule_cutoff_hours} hours before the appointment.'
     return True, ''
+
+
+CANCELLABLE_STATUSES = (
+    Appointment.STATUS_PENDING_PAYMENT, Appointment.STATUS_AWAITING_VENDOR, Appointment.STATUS_CONFIRMED,
+    Appointment.STATUS_RESCHEDULE_PENDING,
+)
+
+
+def _cancellation_charge(paid, config):
+    """The part of what the customer paid that is kept when they cancel. Zero while charges are switched off."""
+    if not config.cancellation_charge_enabled or paid <= 0:
+        return Decimal('0.00')
+    value = Decimal(config.cancellation_charge_value or 0)
+    charge = paid * value / 100 if config.cancellation_charge_type == PlatformSetting.CHARGE_PERCENT else value
+    return min(max(charge, Decimal('0')), paid).quantize(Decimal('0.01'))
+
+
+def cancellation_state(appointment, config=None):
+    """Can the customer cancel now, and what happens to their money. Used for the preview and the real cancel."""
+    config = config or PlatformSetting.get_solo()
+    paid = max(Decimal(appointment.amount_paid or 0) - Decimal(appointment.amount_refunded or 0), Decimal('0'))
+    charge = _cancellation_charge(paid, config)
+    state = {'allowed': False, 'reason': '', 'paid': paid, 'charge': charge, 'refund': paid - charge}
+    if appointment.status not in CANCELLABLE_STATUSES:
+        state['reason'] = 'This appointment can no longer be cancelled.'
+    elif not config.allow_customer_cancellation:
+        state['reason'] = 'Cancelling online is not available. Please contact support.'
+    elif appointment.visit_status == Appointment.VISIT_VISITED:
+        state['reason'] = 'This visit has already been marked, so it can no longer be cancelled.'
+    elif (config.cancellation_cutoff_enabled and appointment.status != Appointment.STATUS_PENDING_PAYMENT
+          and appointment.starts_at - timedelta(hours=config.cancellation_cutoff_hours) <= timezone.now()):
+        state['reason'] = f'Cancelling closes {config.cancellation_cutoff_hours} hours before the appointment.'
+    else:
+        state['allowed'] = True
+    return state
+
+
+@transaction.atomic
+def cancel_by_customer(user, appointment_id, reason=''):
+    """Cancels the booking for the customer, frees the slot and queues the refund (full unless a charge applies)."""
+    from Notification import services as notification_services
+    from Payment import refunds
+
+    appointment = Appointment.objects.select_for_update().filter(pk=appointment_id, customer=user).first()
+    if not appointment:
+        raise ServiceError('Appointment not found.', 404)
+    state = cancellation_state(appointment)
+    if not state['allowed']:
+        raise ServiceError(state['reason'], 400)
+
+    reason = (reason or '').strip()[:255] or 'Cancelled by the customer'
+    queued = refunds.queue_refund(appointment, state['refund'], f'Cancelled by customer: {reason}', user)
+    previous = appointment.status
+    appointment.status = Appointment.STATUS_CANCELLED
+    appointment.cancelled_at = timezone.now()
+    appointment.cancelled_by = user
+    appointment.cancelled_by_role = 'customer'
+    appointment.cancellation_reason = reason
+    appointment.cancellation_charge = state['charge']
+    appointment.slot_hold_expires_at = None
+    if queued:
+        appointment.payment_status = Appointment.PAYMENT_REFUND_PENDING
+    appointment.save()
+    appointment.payment_links.filter(status=PaymentLink.STATUS_ACTIVE).update(status=PaymentLink.STATUS_CANCELLED)
+    appointment.reschedules.filter(status=RescheduleRequest.STATUS_PENDING).update(
+        status=RescheduleRequest.STATUS_EXPIRED, responded_at=timezone.now())
+
+    note = f'Cancelled by customer: {reason}'
+    if state['charge'] > 0:
+        note += f' (cancellation charge of Rs {state["charge"]} kept)'
+    if queued:
+        note += f' (refund of Rs {queued} queued)'
+    _log_status(appointment, previous, appointment.status, user, note)
+    if previous != Appointment.STATUS_PENDING_PAYMENT:
+        notification_services.appointment_cancelled(appointment, bool(queued), queued)
+    return appointment
 
 
 def _file_size_label(size):
@@ -409,9 +488,34 @@ def get_customer_document(user, appointment_id, document_id, download=False, ip=
     return document
 
 
+CANCELLED_BY_LABELS = {'customer': 'You', 'vendor': 'The care center', 'staff': 'Our team'}
+
+
+def serialize_cancellation(appointment):
+    """Who cancelled, why, and where the customer's refund stands."""
+    from Payment.refunds import refund_summary
+
+    summary = refund_summary(appointment)
+    return {
+        'by': appointment.cancelled_by_role or 'staff',
+        'by_label': CANCELLED_BY_LABELS.get(appointment.cancelled_by_role, 'Our team'),
+        'reason': appointment.cancellation_reason,
+        'at': timezone.localtime(appointment.cancelled_at).strftime('%d %b %Y, %I:%M %p') if appointment.cancelled_at else '',
+        'paid': _money(appointment.amount_paid),
+        'charge': _money(summary['charge']),
+        'refund': {
+            'state': summary['state'], 'label': summary['label'], 'amount': _money(summary['amount']),
+            'reference': summary['reference'], 'refund_ref': summary['refund_ref'],
+            'completed_at': (timezone.localtime(summary['completed_at']).strftime('%d %b %Y')
+                             if summary['completed_at'] else ''),
+        },
+    }
+
+
 def serialize_appointment_detail(appointment):
     config = PlatformSetting.get_solo()
     can_reschedule, reason = _reschedule_state(appointment, config)
+    cancel = cancellation_state(appointment, config)
     vendor = appointment.vendor
     link = appointment.payment_links.filter(status=PaymentLink.STATUS_ACTIVE).order_by('-created_at').first()
     pay_url = f'/pay/{link.token}/?open_tab=true' if link and link.is_usable and appointment.status == Appointment.STATUS_PENDING_PAYMENT else ''
@@ -459,6 +563,12 @@ def serialize_appointment_detail(appointment):
         'can_reschedule': can_reschedule,
         'reschedule_blocked_reason': '' if can_reschedule else reason,
         'reschedule_count': appointment.reschedule_count,
+        'can_cancel': cancel['allowed'],
+        'cancel_blocked_reason': cancel['reason'] if appointment.status in CANCELLABLE_STATUSES and not cancel['allowed'] else '',
+        'cancel_preview': {
+            'paid': _money(cancel['paid']), 'charge': _money(cancel['charge']), 'refund': _money(cancel['refund']),
+        } if cancel['allowed'] else None,
+        'cancellation': serialize_cancellation(appointment) if appointment.status == Appointment.STATUS_CANCELLED else None,
         'fasting': any(i.service and i.service.fasting_required for i in appointment.items.all()),
         'report_status': appointment.report_status,
         'documents': [

@@ -44,7 +44,8 @@
   }
 
   function row(a) {
-    const hint = a.change && a.change.by === 'customer' ? 'Approve or decline'
+    const hint = a.cancellation ? 'Cancelled by ' + a.cancellation.by_label
+      : a.change && a.change.by === 'customer' ? 'Approve or decline'
       : a.status === 'awaiting_vendor' ? 'Approve this booking'
       : (a.status === 'confirmed' && a.visit_status === 'pending' && a.date <= new Date().toISOString().slice(0, 10)) ? 'Mark visit'
       : (a.visit_status === 'visited' && a.report_status === 'pending') ? 'Submit report' : '';

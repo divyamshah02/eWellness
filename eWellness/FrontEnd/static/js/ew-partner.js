@@ -11,7 +11,7 @@
 
   const state = {
     vendor: null, services: [], types: {}, allowMultiple: true,
-    type: '', q: '', selected: new Map(), timer: null, seq: 0, shell: false,
+    type: '', q: '', selected: new Map(), timer: null, seq: 0, shell: false, groupOpen: {},
   };
 
   const initial = (EW.param('s') || '').split(',').filter(Boolean).map(Number);
@@ -128,24 +128,35 @@
         (v.is_ipd_hospital && v.contact_number ? '<br><a class="btn btn-ew" href="tel:' + esc(v.contact_number) + '"><i class="bi bi-telephone-fill me-1"></i>Call hospital</a>' : '') + '</div>';
       return;
     }
-    // Doctors sit under their consultation heading, at the place the first of them appears in the list.
+    // A consultation shows once, with its starting price. Its doctors stay hidden until "Show doctors" is pressed.
     const blocks = [];
     const groups = {};
     state.services.forEach(function (s) {
       if (!s.doctor) { blocks.push({ cards: [s] }); return; }
       const key = s.doctor.group_id;
       if (!groups[key]) {
-        groups[key] = { name: s.doctor.group_name, about: s.doctor.group_description, cards: [] };
+        groups[key] = { id: key, name: s.doctor.group_name, about: s.doctor.group_description, cards: [] };
         blocks.push(groups[key]);
       }
       groups[key].cards.push(s);
     });
     list.innerHTML = blocks.map(function (b) {
-      const cards = b.cards.map(serviceCard).join('');
-      if (!b.name) return cards;
-      return '<section class="svc-group" aria-label="' + esc(b.name) + '"><header class="svc-group__head"><h3>' + esc(b.name) + '</h3>' +
-        '<span>' + b.cards.length + (b.cards.length === 1 ? ' doctor' : ' doctors') + '</span>' +
-        (b.about ? '<p>' + esc(b.about) + '</p>' : '') + '</header>' + cards + '</section>';
+      if (!b.name) return serviceCard(b.cards[0]);
+      const cheapest = b.cards.reduce(function (low, c) { return Number(c.price) < Number(low.price) ? c : low; }, b.cards[0]);
+      const count = b.cards.length;
+      const hasSelected = b.cards.some(function (c) { return state.selected.has(c.id); });
+      // Open by default while searching or when a doctor is already chosen. An explicit choice by the customer wins.
+      const open = b.id in state.groupOpen ? state.groupOpen[b.id] : (!!state.q || hasSelected);
+      const gst = Number(cheapest.gst_percent) > 0 ? '<span class="price-gst">+ ' + Number(cheapest.gst_percent) + '% GST</span>' : '';
+      return '<section class="svc-group' + (open ? ' is-open' : '') + '" data-group="' + b.id + '" aria-label="' + esc(b.name) + '">' +
+        '<header class="svc-group__head"><div class="svc-group__title"><h3>' + esc(b.name) + '</h3>' +
+        (b.about ? '<p>' + esc(b.about) + '</p>' : '') + '</div>' +
+        '<div class="svc-group__price"><small>' + (count > 1 ? 'Starting from' : 'Fee') + '</small>' +
+        '<span class="svc-item__amount">' + EW.rupee(cheapest.price) + '</span>' + gst + '</div></header>' +
+        '<button type="button" class="svc-group__toggle" data-group-toggle="' + b.id + '" aria-expanded="' + open + '" aria-controls="grp-' + b.id + '">' +
+        '<span><i class="bi bi-person-badge" aria-hidden="true"></i> ' + (open ? 'Hide doctors' : 'Show doctors') + ' (' + count + ')</span>' +
+        '<i class="bi bi-chevron-down" aria-hidden="true"></i></button>' +
+        '<div class="svc-group__doctors" id="grp-' + b.id + '"' + (open ? '' : ' hidden') + '>' + b.cards.map(serviceCard).join('') + '</div></section>';
     }).join('');
   }
 
@@ -163,6 +174,19 @@
   }
 
   function onListClick(e) {
+    const groupBtn = e.target.closest('[data-group-toggle]');
+    if (groupBtn) {
+      const id = groupBtn.dataset.groupToggle;
+      const panel = document.getElementById('grp-' + id);
+      const open = panel.hidden;
+      panel.hidden = !open;
+      state.groupOpen[id] = open;
+      groupBtn.setAttribute('aria-expanded', String(open));
+      groupBtn.closest('.svc-group').classList.toggle('is-open', open);
+      const count = panel.querySelectorAll('.svc-item').length;
+      groupBtn.querySelector('span').innerHTML = '<i class="bi bi-person-badge" aria-hidden="true"></i> ' + (open ? 'Hide doctors' : 'Show doctors') + ' (' + count + ')';
+      return;
+    }
     const more = e.target.closest('[data-more]');
     if (more) {
       const panel = more.closest('.svc-item__body').querySelector('.svc-item__more');

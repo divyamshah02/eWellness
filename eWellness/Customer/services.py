@@ -3,6 +3,7 @@ from decimal import Decimal
 
 from django.db.models import Min, Q
 from django.templatetags.static import static
+from django.urls import reverse
 from django.utils import timezone
 
 from Appointment.models import Appointment, RescheduleRequest
@@ -88,6 +89,15 @@ def _money(value):
     return int(value) if value == value.to_integral_value() else float(value)
 
 
+def category_href(category):
+    """Where a home tile leads: the care center search, a coming soon page, or the events page."""
+    if category.kind == category.KIND_COMING_SOON:
+        return reverse('customer-coming-soon', kwargs={'code': category.code})
+    if category.kind == category.KIND_EVENTS:
+        return f"{reverse('customer-events')}?group={category.events_group}" if category.events_group else reverse('customer-events')
+    return f"{reverse('customer-nearby')}?category={category.code}"
+
+
 def serialize_category(category):
     return {
         'id': category.id,
@@ -96,6 +106,8 @@ def serialize_category(category):
         'description': category.short_description,
         'icon': category.icon,
         'is_bookable': category.is_bookable,
+        'kind': category.kind,
+        'href': category_href(category),
     }
 
 
@@ -277,10 +289,30 @@ def nearby_vendors(origin, radius_km, limit=None, category_code=None):
     return vendors[:limit] if limit else vendors
 
 
+def customer_refunds(user):
+    """Cancelled bookings that had a payment, with where each refund stands, newest first."""
+    from Payment.refunds import refund_summary
+
+    rows = (Appointment.objects.filter(customer=user, status=Appointment.STATUS_CANCELLED, amount_paid__gt=0)
+            .select_related('vendor').prefetch_related('refunds').order_by('-cancelled_at', '-id')[:20])
+    result = []
+    for a in rows:
+        summary = refund_summary(a)
+        result.append({
+            'id': a.id, 'reference': a.reference_number, 'vendor_name': a.vendor.name,
+            'cancelled_on': timezone.localtime(a.cancelled_at).strftime('%d %b %Y') if a.cancelled_at else '',
+            'paid': _money(a.amount_paid), 'charge': _money(summary['charge']), 'amount': _money(summary['amount']),
+            'state': summary['state'], 'label': summary['label'], 'transaction_ref': summary['reference'],
+            'completed_on': timezone.localtime(summary['completed_at']).strftime('%d %b %Y') if summary['completed_at'] else '',
+        })
+    return result
+
+
 def serialize_profile(user):
     config = PlatformSetting.get_solo()
     counts = Appointment.objects.filter(customer=user)
     return {
+        'refunds': customer_refunds(user),
         'first_name': user.first_name, 'last_name': user.last_name, 'full_name': user.full_name,
         'email': user.email, 'mobile': user.contact_number, 'customer_id': user.user_id,
         'initial': (user.first_name or 'U')[:1].upper(),

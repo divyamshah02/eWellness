@@ -59,6 +59,11 @@ class RescheduleSerializer(serializers.Serializer):
     reason = serializers.CharField(max_length=255, required=False, allow_blank=True)
 
 
+class CancelBookingSerializer(serializers.Serializer):
+    appointment_id = serializers.IntegerField(min_value=1)
+    reason = serializers.CharField(max_length=255, required=False, allow_blank=True)
+
+
 class RespondRescheduleSerializer(serializers.Serializer):
     appointment_id = serializers.IntegerField(min_value=1)
     accept = serializers.BooleanField()

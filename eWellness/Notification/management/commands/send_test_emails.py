@@ -42,7 +42,7 @@ def _demo_appointment(**overrides):
         scheduled_date=date.today() + timedelta(days=1), start_time=dtime(9, 30), end_time=dtime(10, 0),
         patient_name='Test Patient', patient_age=34, patient_gender='male', patient_mobile='9876500002',
         customer_notes='Please call before I arrive.', status='awaiting_vendor',
-        get_status_display=lambda: 'Awaiting vendor acceptance',
+        get_status_display=lambda: 'Awaiting care center acceptance',
         base_amount=Decimal('280.00'), gst_amount=Decimal('50.40'), total_amount=Decimal('330.40'),
         amount_paid=Decimal('330.40'), amount_refunded=Decimal('0'), cancellation_reason='Slot no longer available')
     data.update(overrides)
