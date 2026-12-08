@@ -100,7 +100,7 @@ def detail(user_id):
         data['profile'] = {
             'staff_role': sp.staff_role, 'employee_code': sp.employee_code, 'designation': sp.designation,
             'department': sp.department, 'branch': sp.branch_id, 'permissions': sp.permissions,
-            'custom_permissions': sp.custom_permissions,
+            'custom_permissions': sp.custom_permissions, 'has_password': u.has_usable_password(),
         }
     return data
 
@@ -123,6 +123,20 @@ def _new_user(data, role):
                 email=(data.get('email') or '').strip(), role=role)
     user.set_unusable_password()
     return user
+
+
+def _apply_password(user, password):
+    """Sets the admin login password. Empty means leave it alone (staff then use the OTP login)."""
+    password = password or ''
+    if not password:
+        return False
+    from UserDetail.services import validate_new_password
+    try:
+        validate_new_password(password, user)
+    except common.ServiceError as ex:
+        raise common.ServiceError(ex.message)
+    user.set_password(password)
+    return True
 
 
 @transaction.atomic
@@ -157,6 +171,7 @@ def create_staff(actor, data):
     if role not in CREATABLE_STAFF_ROLES:
         raise common.ServiceError("Choose Manager or Executive.")
     user = _new_user(data, User.ROLE_STAFF)
+    _apply_password(user, data.get('password'))
     common.save_clean(user, exclude=['password'])
     profile = StaffProfile(user=user, staff_role=role, custom_permissions=_clean_permissions(data.get('custom_permissions')))
     common.apply_fields(profile, data, ['employee_code', 'designation', 'department'])
@@ -185,7 +200,10 @@ def update(actor, user_id, data):
         if User.objects.filter(contact_number=mobile).exclude(pk=u.pk).exists():
             raise common.ServiceError("Another user already has this mobile number.")
         u.contact_number = mobile
+    password_changed = u.role == User.ROLE_STAFF and _apply_password(u, data.get('password'))
     common.save_clean(u, exclude=['password'])
+    if password_changed:
+        common.log(actor, 'staff.password_set', 'User', u.user_id, f"Admin login password set for {u.full_name}")
     if u.role == User.ROLE_CUSTOMER and hasattr(u, 'customer_profile'):
         p = u.customer_profile
         payload = dict(data)

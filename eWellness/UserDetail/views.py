@@ -10,7 +10,8 @@ from utils.responses import error_response, first_serializer_error, success_resp
 
 from . import services
 from .models import User
-from .serializers import SendOtpSerializer, SetPasscodeSerializer, VerifyOtpSerializer, VerifyPasscodeSerializer
+from .serializers import (
+    AdminLoginSerializer, SendOtpSerializer, SetPasscodeSerializer, VerifyOtpSerializer, VerifyPasscodeSerializer)
 
 
 class AuthViewSet(viewsets.ViewSet):
@@ -27,6 +28,19 @@ class AuthViewSet(viewsets.ViewSet):
 
         payload = services.send_login_otp(request, serializer.validated_data['mobile'])
         return success_response(payload)
+
+    @action(detail=False, methods=['post'], url_path='admin-login')
+    @handle_exceptions
+    def admin_login(self, request):
+        """Staff sign in with mobile and password. Anyone without a password is sent to the OTP login."""
+        serializer = AdminLoginSerializer(data=request.data)
+        if not serializer.is_valid():
+            return error_response(first_serializer_error(serializer), status.HTTP_400_BAD_REQUEST)
+        data = serializer.validated_data
+        user = services.login_with_password(request, data['mobile'], data['password'])
+        user_data = services.serialize_session_user(user)
+        return success_response({
+            'user': user_data, 'redirect_url': services.safe_next_url(request, data['next'], user_data['home_url'])})
 
     @action(detail=False, methods=['post'], url_path='verify-otp')
     @handle_exceptions

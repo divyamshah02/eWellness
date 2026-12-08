@@ -1,0 +1,98 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Admin login | E-Wellness{% endblock %}
+{% block extra_css %}<link href="{% static 'css/ew-auth.css' %}" rel="stylesheet">{% endblock %}
+{% block body_class %}auth-body{% endblock %}
+
+{% block body %}
+<main class="auth-page" id="auth-root"
+      data-login-url="{% url 'auth-api-admin-login' %}"
+      data-otp-login-url="{% url 'login' %}"
+      data-next="{{ next_url }}">
+
+  <section class="auth-hero" aria-label="E-Wellness console">
+    <img class="auth-hero__watermark" src="{% static 'img/logo.png' %}" alt="" aria-hidden="true">
+
+    <div class="auth-hero__inner">
+      <div class="auth-brand">
+        <img class="auth-brand__logo" src="{% static 'img/logo.png' %}" alt="E-Wellness logo" width="64" height="64">
+        <div>
+          <p class="auth-brand__name">E-Wellness</p>
+          <p class="auth-brand__by">Console</p>
+        </div>
+      </div>
+
+      <h1 class="auth-hero__title">Run the platform from one place.</h1>
+      <p class="auth-hero__text">Appointments, care centers, tests, refunds and finance for the Ericson team.</p>
+
+      <ul class="auth-chips" aria-label="Console areas">
+        <li><i class="bi bi-calendar2-check-fill"></i>Appointments</li>
+        <li><i class="bi bi-hospital-fill"></i>Care centers</li>
+        <li><i class="bi bi-wallet2"></i>Finance</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="auth-panel">
+    <div class="auth-sheet">
+
+      <div class="auth-step is-active" id="step-login">
+        <div class="auth-step__head">
+          <span class="auth-eyebrow">Staff and admin</span>
+          <h2>Sign in with your password</h2>
+          <p class="text-muted mb-0">No one time password needed.</p>
+        </div>
+
+        <form id="admin-form" novalidate>
+          <label class="ew-label" for="mobile-input">Mobile number</label>
+          <div class="ew-field" id="mobile-field">
+            <span class="ew-prefix"><i class="bi bi-telephone-fill"></i>+91</span>
+            <input id="mobile-input" name="mobile" type="tel" inputmode="numeric" autocomplete="username"
+                   maxlength="14" placeholder="98765 43210" autofocus>
+          </div>
+
+          <label class="ew-label mt-3" for="password-input">Password</label>
+          <div class="ew-field" id="password-field">
+            <span class="ew-prefix"><i class="bi bi-lock-fill"></i></span>
+            <input id="password-input" name="password" type="password" autocomplete="current-password"
+                   maxlength="128" placeholder="Your password">
+            <button class="ew-field__toggle" type="button" id="toggle-password" aria-label="Show password" aria-pressed="false">
+              <i class="bi bi-eye"></i>
+            </button>
+          </div>
+
+          <div class="ew-alert mt-3" id="login-error" role="alert"><i class="bi bi-exclamation-circle-fill"></i><span></span></div>
+
+          <div class="auth-notice mt-3" id="no-password" role="alert" hidden>
+            <i class="bi bi-key-fill" aria-hidden="true"></i>
+            <div>
+              <strong>No password set for this account</strong>
+              <p class="mb-2">A password has not been set yet, so you cannot sign in this way. Log in with a one time password instead, then ask an admin to set a password for you.</p>
+              <a class="btn btn-ew btn-ew-lg w-100" href="{% url 'login' %}" id="otp-redirect"><i class="bi bi-phone me-1"></i>Log in with OTP</a>
+            </div>
+          </div>
+
+          <button class="btn btn-ew btn-ew-lg w-100 mt-4" id="login-btn" type="submit" disabled>
+            <span class="btn-label">Sign in</span>
+            <i class="bi bi-arrow-right btn-icon"></i>
+            <span class="spinner-border spinner-border-sm d-none" aria-hidden="true"></span>
+          </button>
+        </form>
+
+        <p class="auth-legal">Forgot your password or do not have one? <a href="{% url 'login' %}">Log in with OTP</a></p>
+      </div>
+
+      <div class="auth-step auth-step--center" id="step-success" aria-live="polite">
+        <div class="success-ring"><i class="bi bi-check-lg"></i></div>
+        <h2 id="success-title">You are in</h2>
+        <p class="text-muted mb-0">Opening the console.</p>
+      </div>
+
+    </div>
+    {% if support_phone %}<p class="auth-support">Need help? Call <a href="tel:{{ support_phone }}">{{ support_phone }}</a></p>{% endif %}
+  </section>
+</main>
+{% endblock %}
+
+{% block extra_js %}<script src="{% static 'js/ew-admin-login.js' %}"></script>{% endblock %}

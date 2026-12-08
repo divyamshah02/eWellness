@@ -2,6 +2,7 @@ from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny
 
+from utils import geocoding
 from utils.decorators import check_authentication, handle_exceptions
 from utils.responses import error_response, first_serializer_error, success_response
 
@@ -35,7 +36,13 @@ class CustomerHomeViewSet(viewsets.ViewSet):
     @handle_exceptions
     @check_authentication('customer')
     def areas(self, request):
-        return success_response({'areas': services.POPULAR_AREAS, 'default': services.AHMEDABAD_CENTER})
+        return success_response({'areas': services.service_areas(), 'google_enabled': geocoding.enabled()})
+
+    @action(detail=False, methods=['get'], url_path='search-places')
+    @handle_exceptions
+    @check_authentication('customer')
+    def search_places(self, request):
+        return success_response(services.search_places(request.query_params.get('q', '')))
 
     @action(detail=False, methods=['get', 'post'], url_path='profile')
     @handle_exceptions

@@ -7,6 +7,7 @@ from . import views
 urlpatterns = [
     path('', RedirectView.as_view(pattern_name='app', permanent=False), name='root'),
     path('login/', views.LoginView.as_view(), name='login'),
+    path('admin-login/', views.AdminLoginView.as_view(), name='admin-login'),
     path('logout/', views.LogoutView.as_view(), name='logout'),
     path('passcode/', views.PasscodeView.as_view(), name='passcode'),
     path('app/', views.AppRedirectView.as_view(), name='app'),

@@ -3,13 +3,14 @@
 
 {% block ccontent %}
 <div id="page" data-api="console-import-api">
-  <div class="c-note">Add many vendors or customers at once from an Excel file. Download the template, fill it in, then check the file. Nothing is saved until you choose Import.</div>
+  <div class="c-note">Add many vendors, customers or tests at once from an Excel file. Download the template, fill it in, then check the file. Nothing is saved until you choose Import.</div>
 
   <section class="c-card">
     <div class="c-card__head"><h2>1. Choose what to import</h2></div>
     <div class="c-tabs" id="kind-tabs" role="tablist">
       <button type="button" class="c-tab is-active" data-tab="vendors" role="tab">Vendors</button>
       <button type="button" class="c-tab" data-tab="customers" role="tab">Customers</button>
+      <button type="button" class="c-tab" data-tab="tests" role="tab">Tests</button>
     </div>
   </section>
 
@@ -20,6 +21,10 @@
       <button type="button" class="btn btn-ew-outline" id="dl-blank"><i class="bi bi-download me-1"></i>Blank template</button>
       <button type="button" class="btn btn-ew-outline" id="dl-sample"><i class="bi bi-file-earmark-check me-1"></i>Filled example</button>
     </div>
+    <details class="import-guide mt-3" id="guide">
+      <summary>How to fill this file</summary>
+      <div id="guide-body" class="import-guide__body"></div>
+    </details>
   </section>
 
   <section class="c-card">
@@ -29,7 +34,7 @@
       <button type="button" class="btn btn-ew-outline" id="btn-check" disabled>Check file</button>
       <button type="button" class="btn btn-ew" id="btn-import" disabled>Import</button>
     </div>
-    <div id="summary" class="mt-3"></div>
+    <div id="summary" class="mt-3" role="status" aria-live="polite"></div>
     <div id="results" class="mt-3"></div>
   </section>
 </div>

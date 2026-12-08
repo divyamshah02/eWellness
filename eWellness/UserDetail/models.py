@@ -148,8 +148,10 @@ class LoginHistory(models.Model):
     METHOD_OTP = 'otp'
     METHOD_PASSCODE = 'passcode'
     METHOD_PAYMENT_LINK = 'payment_link'
+    METHOD_PASSWORD = 'password'
     METHOD_CHOICES = [
         (METHOD_OTP, 'Mobile OTP'),
+        (METHOD_PASSWORD, 'Admin password'),
         (METHOD_PASSCODE, 'App passcode'),
         (METHOD_PAYMENT_LINK, 'Payment link'),
     ]

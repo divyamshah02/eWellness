@@ -1,17 +1,21 @@
-"""Bulk Excel import of vendors and customers for the staff console.
+"""Bulk Excel import of vendors, customers and tests for the staff console.
 
 Each row is created through the same service functions the console forms use, so every
-validation rule (mobile, GSTIN, PAN, IFSC, pincode ...) applies. A dry run validates the
+validation rule (mobile, GSTIN, PAN, IFSC, pincode, pricing ...) applies. A dry run validates the
 whole file and rolls everything back, so staff can fix the sheet before the real import.
 """
 import io
+import re
 from datetime import date, datetime
+from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
+from django.db.models import Q
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
+from Catalog.models import TestCategory, VendorService
 from Console import common
 from Console.services import people, vendors
 from Core.models import Branch, ServiceCategory
@@ -91,10 +95,156 @@ CUSTOMER_SAMPLES = [
      'address_line': '', 'city': 'Surat', 'state': 'Gujarat', 'pincode': '395007', 'branch_code': ''},
 ]
 
+TEST_COLUMNS = [
+    ('vendor', 'Vendor code', True, 'The vendor code (for example EWV-A1B2C) or the vendor login mobile. Copy it from the Vendors list on the Allowed values sheet'),
+    ('name', 'Test name', True, 'Name shown to customers, for example Complete Blood Count (CBC)'),
+    ('service_category', 'Service category', True, 'dc-test, dental-checkup, eye-checkup or opd. The vendor must already offer it'),
+    ('service_type', 'Type', False, 'test, package, checkup or consultation. Leave empty for test'),
+    ('test_category', 'Test group', False, 'Group shown in the app, for example Blood Tests or Radiology. See the Allowed values sheet'),
+    ('code', 'Test code', False, "The vendor's own code for this test. Must be different for every test of a vendor"),
+    ('description', 'Description', False, 'One or two lines for the customer'),
+    ('includes', 'Includes', False, 'For packages: the tests inside, separated by semicolons, for example CBC; Lipid Profile; LFT'),
+    ('preparation_instructions', 'Preparation', False, 'For example 8-12 hours fasting. Water is allowed'),
+    ('sample_type', 'Sample', False, 'Blood, Urine, Saliva ... Leave empty for scans'),
+    ('fasting_required', 'Fasting required', False, 'yes or no. Leave empty for no'),
+    ('report_tat_hours', 'Report in (hours)', False, 'Whole number of hours until the report is ready'),
+    ('home_collection_available', 'Home collection', False, 'yes or no. Leave empty for no'),
+    ('duration_minutes', 'Slot minutes', False, 'Time one booking needs. Leave empty for 30'),
+    ('mrp', 'MRP', True, 'The price the customer pays, before GST. Numbers only, for example 450'),
+    ('vendor_price', 'Vendor rate', True, 'What we pay the vendor, before GST. It cannot be more than the MRP'),
+    ('gst_percent', 'GST %', False, 'Leave empty to use the platform default. Enter 0 for GST exempt tests'),
+    ('external_id', 'External ID', False, 'Your own reference for this test. Must be different for every test of a vendor'),
+]
+
+TEST_TYPES = [(value, label) for value, label in VendorService.TYPE_CHOICES]
+
+
+def _sample_vendor(category_code):
+    """A real vendor that offers the category, so the filled example passes the check on this database."""
+    vendor = (Vendor.objects.filter(service_categories__code=category_code, approval_status='approved', active=True)
+              .order_by('id').first())
+    return vendor.vendor_code if vendor else 'EWV-00001'
+
+
+def _sample_group(category_code, preferred):
+    groups = TestCategory.objects.filter(Q(service_category__code=category_code) | Q(service_category__isnull=True))
+    if groups.filter(name__iexact=preferred).exists():
+        return preferred
+    first = groups.order_by('display_order', 'name').first()
+    return first.name if first else ''
+
+
+def _test_samples():
+    dc, dental = _sample_vendor('dc-test'), _sample_vendor('dental-checkup')
+    return [
+        {'vendor': dc, 'name': 'Complete Blood Count (CBC)', 'service_category': 'dc-test', 'service_type': 'test',
+         'test_category': _sample_group('dc-test', 'Blood Tests'), 'code': 'IMP-CBC',
+         'description': 'Counts red cells, white cells and platelets.', 'includes': '', 'preparation_instructions': '',
+         'sample_type': 'Blood', 'fasting_required': 'no', 'report_tat_hours': '6', 'home_collection_available': 'yes',
+         'duration_minutes': '15', 'mrp': '300', 'vendor_price': '210', 'gst_percent': '0', 'external_id': ''},
+        {'vendor': dc, 'name': 'Full Body Check-up (72 tests)', 'service_category': 'dc-test', 'service_type': 'package',
+         'test_category': _sample_group('dc-test', 'Health Packages'), 'code': 'IMP-PKG-FULL',
+         'description': 'A complete screening for adults.',
+         'includes': 'CBC; Lipid Profile; Liver Function Test; Kidney Function Test; Thyroid Profile; HbA1c',
+         'preparation_instructions': '10-12 hours fasting. Water is allowed.', 'sample_type': 'Blood, Urine',
+         'fasting_required': 'yes', 'report_tat_hours': '36', 'home_collection_available': 'yes', 'duration_minutes': '30',
+         'mrp': '2000', 'vendor_price': '1400', 'gst_percent': '18', 'external_id': 'IMP-1002'},
+        {'vendor': dental, 'name': 'Dental Check-up and Scaling', 'service_category': 'dental-checkup', 'service_type': 'checkup',
+         'test_category': '', 'code': 'IMP-DEN-SCALE', 'description': 'Check-up, cleaning and scaling by a dentist.',
+         'includes': '', 'preparation_instructions': '', 'sample_type': '', 'fasting_required': 'no', 'report_tat_hours': '',
+         'home_collection_available': 'no', 'duration_minutes': '45', 'mrp': '800', 'vendor_price': '560', 'gst_percent': '',
+         'external_id': ''},
+    ]
+
+
+GUIDES = {
+    'vendors': {
+        'steps': [
+            'Download the Blank template. Download the Filled example to see how finished rows look.',
+            'Fill one row per vendor. Orange headings are required. Add a Login mobile to create the vendor login at the same time.',
+            'Use the codes from the Allowed values sheet for Category and Service categories.',
+            'Choose Check file. Fix every row marked Skipped using its How to fix hint, then check again.',
+            'Choose Import. Rows that passed are saved; skipped rows are not, so you can fix them and upload only those.',
+        ],
+        'tips': [
+            'Mobile numbers are 10 digits and start with 6 to 9. Do not add +91 or spaces.',
+            'GSTIN has 15 characters, PAN has 10 and IFSC has 11. Leave them empty if the vendor does not have one.',
+            'Latitude and longitude decide who sees the vendor nearby. Leave them empty to add them later in the console.',
+        ],
+    },
+    'customers': {
+        'steps': [
+            'Download the Blank template. Download the Filled example to see how finished rows look.',
+            'Fill one row per customer. First name and Mobile are required.',
+            'Dates use YYYY-MM-DD, for example 1990-04-18. Gender is male, female or other.',
+            'Choose Check file. Fix every row marked Skipped using its How to fix hint, then check again.',
+            'Choose Import. Rows that passed are saved; skipped rows are not.',
+        ],
+        'tips': [
+            'A mobile number can belong to only one customer. Duplicates are skipped.',
+            'Keep mobile numbers and pincodes as text so Excel does not remove leading digits.',
+        ],
+    },
+    'tests': {
+        'steps': [
+            'Download the Blank template. Download the Filled example to see tests, a package and a check-up filled in.',
+            'Open the Allowed values sheet. Copy the Vendor code, Service category and Test group exactly as written there.',
+            'Fill one row per test, package or check-up. Orange headings are required.',
+            'Enter two prices: MRP is what the customer pays before GST, Vendor rate is what we pay the vendor.',
+            'Choose Check file. Fix every row marked Skipped using its How to fix hint, then check again.',
+            'Choose Import. Tests added by staff go live straight away, with no extra approval.',
+        ],
+        'tips': [
+            'The vendor must already offer the Service category. Add it to the vendor first if it is missing.',
+            'Vendor rate cannot be more than the MRP. The difference is the platform share.',
+            'Leave GST % empty to use the platform default. Enter 0 for tests that are GST exempt.',
+            'Test code and External ID must be different for every test of the same vendor.',
+            'Uploading a test code the vendor already has is skipped, so the same file can be checked again safely.',
+            'Doctor consultations with several doctors are not imported here. The care center adds its doctors from its own portal.',
+        ],
+    },
+}
+
 KINDS = {
     'vendors': {'label': 'Vendors', 'columns': VENDOR_COLUMNS, 'samples': VENDOR_SAMPLES},
     'customers': {'label': 'Customers', 'columns': CUSTOMER_COLUMNS, 'samples': CUSTOMER_SAMPLES},
+    'tests': {'label': 'Tests', 'columns': TEST_COLUMNS, 'samples': _test_samples},
 }
+
+# What to tell staff when a row fails. The first matching text wins.
+FIXES = [
+    ('no vendor found', 'Copy the Vendor code from the Vendors list on the Allowed values sheet, or use the vendor login mobile.'),
+    ('does not offer', 'Open the vendor in Vendors and tests and add this service category, or change the Service category in the row.'),
+    ('unknown service category', 'Use a code from the Allowed values sheet, for example dc-test, dental-checkup, eye-checkup or opd.'),
+    ('information only', 'Hospitalization is for enquiries only. Pick dc-test, dental-checkup, eye-checkup or opd.'),
+    ('unknown test group', 'Copy the Test group from the Allowed values sheet, or leave the cell empty.'),
+    ('type must be', 'Type is test, package, checkup or consultation. Leave it empty for test.'),
+    ('must be yes or no', 'Type yes or no in this cell, or leave it empty.'),
+    ('must be a number', 'Enter numbers only, with no currency symbol or text, for example 450 or 450.50.'),
+    ('whole number', 'Enter a whole number such as 6 or 24.'),
+    ('mrp is required', 'Enter the price the customer pays before GST as a number greater than 0.'),
+    ('vendor rate is required', 'Enter what we pay the vendor, before GST. Enter 0 only if the vendor is paid nothing.'),
+    ('higher than the mrp', 'Lower the Vendor rate or raise the MRP. The Vendor rate is what we pay the vendor.'),
+    (r'\bgstin\b', 'A GSTIN has 15 characters, for example 24AAACR5055K1Z5. Leave it empty if there is none.'),
+    (r'\bgst\b', 'GST % must be between 0 and 100. Leave it empty to use the platform default.'),
+    ('already exists for this vendor', 'This test is already in the catalog. Remove the row, or edit it in Vendors and tests.'),
+    ('external id', 'Use a different External ID for each test of this vendor, or leave it empty.'),
+    ('test name is required', 'Fill the Test name for this row.'),
+    ('valid 10 digit mobile', 'Use 10 digits starting with 6 to 9. Remove +91, spaces and dashes.'),
+    ('already exists', 'This mobile number is already registered. Remove the row or use a different number.'),
+    ('unknown branch', 'Use a Branch code from the Allowed values sheet, or leave it empty.'),
+    ('gender', 'Type male, female or other, or leave it empty.'),
+    ('category must be', 'Copy the Category from the Allowed values sheet.'),
+    (r'\bpan\b', 'A PAN has 10 characters, for example AAACR5055K. Leave it empty if there is none.'),
+    (r'\bifsc\b', 'An IFSC has 11 characters, for example HDFC0001234.'),
+    (r'\bpincode\b', 'A pincode has 6 digits.'),
+    ('required', 'Fill every cell under an orange heading.'),
+]
+
+
+def fix_hint(message):
+    text = (message or '').lower()
+    return next((hint for pattern, hint in FIXES if re.search(pattern, text)), '')
 
 HEADER_FILL = PatternFill('solid', fgColor='0F1B5C')
 REQUIRED_FILL = PatternFill('solid', fgColor='C2410C')
@@ -103,13 +253,27 @@ HEADER_FONT = Font(bold=True, color='FFFFFF')
 
 def _kind(kind):
     if kind not in KINDS:
-        raise ServiceError("Choose what to import: vendors or customers.")
+        raise ServiceError("Choose what to import: vendors, customers or tests.")
     return KINDS[kind]
 
 
 def _allowed_values(ws, kind):
     ws.append(['Field', 'Allowed value', 'Meaning'])
-    if kind == 'vendors':
+    if kind == 'tests':
+        for value, label in TEST_TYPES:
+            ws.append(['Type', value, label])
+        for cat in ServiceCategory.objects.catalog().filter(active=True, is_bookable=True).order_by('display_order', 'name'):
+            ws.append(['Service category', cat.code, cat.name])
+        for group in TestCategory.objects.filter(active=True).select_related('service_category').order_by('service_category__name', 'name'):
+            ws.append(['Test group', group.name, f"Under {group.service_category.name}" if group.service_category else 'Any service category'])
+        ws.append(['Fasting, home collection', 'yes / no', ''])
+        vendor_rows = (Vendor.objects.filter(approval_status='approved').select_related('user')
+                       .prefetch_related('service_categories').order_by('name')[:MAX_ROWS * 4])
+        for vendor in vendor_rows:
+            offers = ', '.join(c.code for c in vendor.service_categories.all()) or 'no service category yet'
+            login = f" | login {vendor.user.contact_number}" if vendor.user_id else ''
+            ws.append(['Vendor code', vendor.vendor_code, f"{vendor.name}{login} | offers: {offers}"])
+    elif kind == 'vendors':
         for value, label in Vendor.CATEGORY_CHOICES:
             ws.append(['Category', value, label])
         for cat in ServiceCategory.objects.catalog().filter(active=True).order_by('display_order', 'name'):
@@ -143,7 +307,8 @@ def build_template(kind, filled=False):
     ws.row_dimensions[1].height = 30
     ws.freeze_panes = 'A2'
     if filled:
-        for sample in spec['samples']:
+        samples = spec['samples']() if callable(spec['samples']) else spec['samples']
+        for sample in samples:
             ws.append([sample.get(key, '') for key, _, _, _ in spec['columns']])
     for row in ws.iter_rows(min_row=2):
         for cell in row:
@@ -154,12 +319,17 @@ def build_template(kind, filled=False):
     for _, header, required, hint in spec['columns']:
         guide.append([header, 'Yes' if required else 'No', hint])
     guide.append([])
+    guide.append(['Steps'])
+    for number, line in enumerate(GUIDES[kind]['steps'], start=1):
+        guide.append([f"{number}. {line}"])
+    guide.append([])
     guide.append(['Rules'])
     for line in (
         f"Add up to {MAX_ROWS} rows on the first sheet. Do not change the header names or their order.",
         "Orange headers are required. Keep every cell as text, especially mobile numbers and pincodes.",
         "Delete the sample rows before uploading your own data.",
         "Run 'Check file' first. Nothing is saved until you choose 'Import'.",
+        *GUIDES[kind]['tips'],
     ):
         guide.append([line])
     for cell in guide[1]:
@@ -206,7 +376,12 @@ def _read_rows(kind, uploaded):
     expected = [header.strip().lower() for _, header, _, _ in spec['columns']]
     found = [_cell(v).lower() for v in rows[0][:len(expected)]]
     if found != expected:
-        raise ServiceError("The column headings do not match the template. Please download the template again.")
+        wrong = next((i for i, want in enumerate(expected) if i >= len(found) or found[i] != want), 0)
+        got = _cell(rows[0][wrong]) if wrong < len(rows[0]) else ''
+        raise ServiceError(
+            f"Column {get_column_letter(wrong + 1)} should be headed \"{spec['columns'][wrong][1]}\" but is \"{got or 'empty'}\". "
+            f"Make sure you chose the right tab above and use the {spec['label'].lower()} template. "
+            "Download it again if the headings were changed.")
     keys = [key for key, _, _, _ in spec['columns']]
     data = []
     for number, row in enumerate(rows[1:], start=2):
@@ -252,7 +427,118 @@ def _customer_payload(row):
     return data
 
 
+def _yes_no(value, label):
+    text = (value or '').strip().lower()
+    if text in ('', 'no', 'n', 'false', '0'):
+        return False
+    if text in ('yes', 'y', 'true', '1'):
+        return True
+    raise ServiceError(f"{label} must be yes or no.")
+
+
+def _amount(value, label, required=False):
+    text = (value or '').replace(',', '').strip()
+    if not text:
+        if required:
+            raise ServiceError(f"{label} is required.")
+        return None
+    try:
+        number = Decimal(text)
+    except InvalidOperation:
+        raise ServiceError(f"{label} must be a number, for example 450.")
+    if number < 0:
+        raise ServiceError(f"{label} must be a number, zero or more.")
+    return number
+
+
+def _whole_number(value, label):
+    text = (value or '').strip()
+    if not text:
+        return None
+    try:
+        number = Decimal(text.replace(',', ''))
+    except InvalidOperation:
+        raise ServiceError(f"{label} must be a whole number, for example 6.")
+    if number != number.to_integral_value() or number < 0:
+        raise ServiceError(f"{label} must be a whole number, for example 6.")
+    return int(number)
+
+
+def _find_vendor(reference):
+    reference = (reference or '').strip()
+    vendor = Vendor.objects.filter(vendor_code__iexact=reference).first()
+    if not vendor and re.sub(r'\D', '', reference)[-10:] and len(re.sub(r'\D', '', reference)) >= 10:
+        vendor = Vendor.objects.filter(user__contact_number=re.sub(r'\D', '', reference)[-10:]).first()
+    if not vendor:
+        raise ServiceError(f'No vendor found for "{reference}".')
+    return vendor
+
+
+def _create_test(actor, row):
+    """One row of the tests sheet, created through the same function as the console's Add test form."""
+    vendor = _find_vendor(row['vendor'])
+    if not row['name']:
+        raise ServiceError("Test name is required.")
+
+    category = ServiceCategory.objects.catalog().filter(code__iexact=row['service_category'], active=True).first()
+    if not category:
+        raise ServiceError(f'Unknown service category "{row["service_category"]}".')
+    if not category.is_bookable:
+        raise ServiceError(f"{category.name} is information only, so tests cannot be added to it.")
+    if not vendor.service_categories.filter(pk=category.pk).exists():
+        raise ServiceError(f"{vendor.name} does not offer {category.name}.")
+
+    service_type = (row['service_type'] or 'test').strip().lower()
+    if service_type not in dict(TEST_TYPES):
+        raise ServiceError("Type must be one of: " + ', '.join(dict(TEST_TYPES)) + '.')
+
+    group = None
+    if row['test_category']:
+        group = (TestCategory.objects.filter(name__iexact=row['test_category'].strip())
+                 .filter(Q(service_category=category) | Q(service_category__isnull=True)).first())
+        if not group:
+            allowed = TestCategory.objects.filter(Q(service_category=category) | Q(service_category__isnull=True))
+            names = ', '.join(allowed.values_list('name', flat=True)) or 'none set up yet'
+            raise ServiceError(f'Unknown test group "{row["test_category"]}" for {category.name}. Allowed: {names}.')
+
+    mrp = _amount(row['mrp'], 'MRP', required=True)
+    vendor_price = _amount(row['vendor_price'], 'Vendor rate', required=True)
+    gst = _amount(row['gst_percent'], 'GST %')
+    if gst is not None and gst > 100:
+        raise ServiceError("GST % must be between 0 and 100.")
+
+    existing = VendorService.objects.filter(vendor=vendor)
+    if row['code'] and existing.filter(code__iexact=row['code']).exists():
+        raise ServiceError(f'Test code "{row["code"]}" already exists for this vendor.')
+    if row['external_id'] and existing.filter(external_id=row['external_id']).exists():
+        raise ServiceError(f'External ID "{row["external_id"]}" already exists for this vendor.')
+    if not row['code'] and existing.filter(
+            name__iexact=row['name'], service_category=category, service_type=service_type, parent__isnull=True).exists():
+        raise ServiceError(f'"{row["name"]}" already exists for this vendor. Add a Test code if it is a different test.')
+
+    data = {
+        'vendor_id': vendor.id, 'name': row['name'], 'code': row['code'], 'description': row['description'],
+        'preparation_instructions': row['preparation_instructions'], 'sample_type': row['sample_type'],
+        'fasting_required': _yes_no(row['fasting_required'], 'Fasting required'),
+        'home_collection_available': _yes_no(row['home_collection_available'], 'Home collection'),
+        'report_tat_hours': _whole_number(row['report_tat_hours'], 'Report in (hours)'),
+        'duration_minutes': _whole_number(row['duration_minutes'], 'Slot minutes') or 30,
+        'mrp': mrp, 'vendor_price': vendor_price, 'price_includes_gst': False, 'service_type': service_type,
+        'service_category_id': category.id, 'test_category_id': group.id if group else None,
+    }
+    if gst is not None:
+        data['gst_percent'] = gst
+    detail = vendors.create_service(actor, data)
+
+    includes = [part.strip() for part in re.split(r'[;\n]', row['includes']) if part.strip()]
+    VendorService.objects.filter(pk=detail['id']).update(
+        includes=includes, external_id=row['external_id'], submitted_via=VendorService.SOURCE_BULK)
+    return f"{row['name']} ({vendor.vendor_code})"
+
+
 def _create_row(actor, kind, row):
+    if kind == 'tests':
+        return _create_test(actor, row)
     if kind == 'vendors':
         vendors.create(actor, _vendor_payload(row), source=Vendor.SOURCE_BULK)
         return row['name']
@@ -274,10 +560,20 @@ def run(actor, kind, uploaded, dry_run=True):
                 results.append({'row': number, 'ok': True, 'label': label, 'message': 'Ready' if dry_run else 'Imported'})
             except ServiceError as ex:
                 results.append({'row': number, 'ok': False, 'label': row.get('name') or row.get('first_name') or '',
-                                'message': ex.message})
+                                'message': ex.message, 'fix': fix_hint(ex.message)})
         if dry_run:
             transaction.set_rollback(True)
     failed = len(rows) - created
     if not dry_run:
         common.log(actor, f'import.{kind}', 'Import', kind, f"{created} imported, {failed} skipped")
     return {'kind': kind, 'dry_run': dry_run, 'total': len(rows), 'ok': created, 'failed': failed, 'results': results}
+
+
+def guide(kind):
+    """Everything the import page shows under 'How to fill this file'."""
+    spec = _kind(kind)
+    return {
+        'kind': kind, 'label': spec['label'], 'max_rows': MAX_ROWS,
+        'steps': GUIDES[kind]['steps'], 'tips': GUIDES[kind]['tips'],
+        'columns': [{'header': header, 'required': required, 'hint': hint} for _, header, required, hint in spec['columns']],
+    }

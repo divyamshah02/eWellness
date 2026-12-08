@@ -17,6 +17,13 @@ class SendOtpSerializer(serializers.Serializer):
     mobile = MobileField(max_length=20)
 
 
+class AdminLoginSerializer(serializers.Serializer):
+    mobile = MobileField(max_length=20)
+    password = serializers.CharField(
+        max_length=128, trim_whitespace=False, error_messages={'blank': 'Enter your password.', 'required': 'Enter your password.'})
+    next = serializers.CharField(max_length=300, required=False, allow_blank=True, default='')
+
+
 class VerifyOtpSerializer(serializers.Serializer):
     mobile = MobileField(max_length=20)
     otp = serializers.RegexField(r'^\d{6}$', error_messages={'invalid': 'Enter the 6 digit OTP.'})

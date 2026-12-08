@@ -38,6 +38,23 @@ class LoginView(TemplateView):
 
 
 @method_decorator(ensure_csrf_cookie, name='dispatch')
+class AdminLoginView(TemplateView):
+    """Staff sign in with mobile and password. No OTP; accounts without a password are pointed to the OTP login."""
+    template_name = 'auth/admin_login.html'
+
+    def dispatch(self, request, *args, **kwargs):
+        if request.user.is_authenticated:
+            return redirect('app')
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['next_url'] = self.request.GET.get('next', '')
+        context['support_phone'] = PlatformSetting.get_solo().support_phone
+        return context
+
+
+@method_decorator(ensure_csrf_cookie, name='dispatch')
 class PasscodeView(TemplateView):
     """Customers create (first time) or enter their 4 digit passcode here before the app opens."""
     template_name = 'auth/passcode.html'

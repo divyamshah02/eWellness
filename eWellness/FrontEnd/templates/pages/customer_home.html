@@ -9,6 +9,7 @@
      data-overview-url="{% url 'customer-home-api-overview' %}"
      data-location-url="{% url 'customer-home-api-set-location' %}"
      data-areas-url="{% url 'customer-home-api-areas' %}"
+     data-places-url="{% url 'customer-home-api-search-places' %}"
      data-search-url="{% url 'customer-home-api-search' %}"
      data-respond-url="{% url 'booking-api-respond-reschedule' %}">
 
@@ -89,12 +90,17 @@
     <button class="btn btn-ew btn-ew-lg w-100" type="button" id="use-gps"><i class="bi bi-crosshair"></i><span>Use my current location</span></button>
     <div class="ew-alert mt-3" id="location-alert" role="alert"><i class="bi bi-exclamation-circle-fill"></i><span></span></div>
 
-    <div class="location-sheet__divider"><span>or pick an area in Ahmedabad</span></div>
-    <label class="ew-field mb-3" for="area-filter">
+    <div class="location-sheet__divider"><span>or search for a place</span></div>
+    <label class="ew-field mb-2" for="area-filter">
       <i class="bi bi-search"></i>
-      <input id="area-filter" type="search" placeholder="Search area" autocomplete="off">
+      <input id="area-filter" type="search" placeholder="Area, locality or pincode" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="place-results">
     </label>
-    <div class="area-grid" id="area-list"></div>
+    <div class="place-list" id="place-results" role="listbox" aria-label="Matching places" hidden></div>
+
+    <div id="area-popular" hidden>
+      <p class="location-sheet__hint">Areas with care centers</p>
+      <div class="area-grid" id="area-list"></div>
+    </div>
   </div>
 </div>
 

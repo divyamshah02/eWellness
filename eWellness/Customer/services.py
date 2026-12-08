@@ -1,6 +1,7 @@
 import math
 from decimal import Decimal
 
+from django.core.cache import cache
 from django.db.models import Min, Q
 from django.templatetags.static import static
 from django.urls import reverse
@@ -11,28 +12,15 @@ from Catalog.models import VendorService
 from Core.models import PlatformSetting, ServiceCategory
 from Events.models import Event, EventRegistration
 from Payment.models import PaymentLink
+from utils import geocoding
 from utils.exceptions import ServiceError
 from Vendor.models import Vendor
 
 SESSION_LOCATION_KEY = 'ew_location'
-
-AHMEDABAD_CENTER = (23.0225, 72.5714)
-
-# Quick picks for the location sheet. Google Places search replaces free typing in the booking flow.
-POPULAR_AREAS = [
-    {'name': 'Navrangpura', 'lat': 23.0395, 'lng': 72.5617},
-    {'name': 'Satellite', 'lat': 23.0262, 'lng': 72.5846},
-    {'name': 'Bodakdev', 'lat': 23.0420, 'lng': 72.5130},
-    {'name': 'Vastrapur', 'lat': 23.0368, 'lng': 72.5286},
-    {'name': 'Thaltej', 'lat': 23.0515, 'lng': 72.5048},
-    {'name': 'Prahlad Nagar', 'lat': 23.0131, 'lng': 72.5113},
-    {'name': 'SG Highway', 'lat': 23.0735, 'lng': 72.5189},
-    {'name': 'Maninagar', 'lat': 22.9985, 'lng': 72.6008},
-    {'name': 'Paldi', 'lat': 23.0107, 'lng': 72.5608},
-    {'name': 'Naranpura', 'lat': 23.0562, 'lng': 72.5598},
-    {'name': 'Gota', 'lat': 23.0985, 'lng': 72.5453},
-    {'name': 'Bopal', 'lat': 23.0325, 'lng': 72.4660},
-]
+AREAS_CACHE_KEY = 'customer:service-areas'
+AREAS_CACHE_SECONDS = 300
+# A care center area this close to the customer is good enough to name their position when Google is not set up.
+AREA_LABEL_RADIUS_KM = 5
 
 UPCOMING_STATUSES = ['pending_payment', 'awaiting_vendor', 'confirmed', 'reschedule_pending']
 
@@ -56,12 +44,82 @@ def haversine_km(lat1, lng1, lat2, lng2):
 
 # ---------------------------------------------------------------- location (kept in the session)
 
+def _area_directory():
+    """Every area that has live care centers, built from the care centers themselves: no hard coded city list.
+
+    A care center's area is its landmark, else its second address line, else its city. The position of an area is the
+    average of its care centers."""
+    cached = cache.get(AREAS_CACHE_KEY)
+    if cached is not None:
+        return cached
+    rows = (Vendor.objects.filter(active=True, approval_status='approved', latitude__isnull=False, longitude__isnull=False)
+            .values_list('latitude', 'longitude', 'landmark', 'address_line2', 'city', 'pincode'))
+    groups = {}
+    for lat, lng, landmark, line2, city, pincode in rows:
+        city = (city or '').strip()
+        name = (landmark or line2 or city or '').strip()
+        if not name:
+            continue
+        group = groups.setdefault((name.lower(), city.lower()), {
+            'name': name, 'city': city, 'lat': 0.0, 'lng': 0.0, 'count': 0, 'pincodes': set()})
+        group['lat'] += float(lat)
+        group['lng'] += float(lng)
+        group['count'] += 1
+        if pincode:
+            group['pincodes'].add(pincode.strip())
+    areas = []
+    for group in groups.values():
+        same = group['city'].lower() == group['name'].lower() or not group['city']
+        areas.append({
+            'name': group['name'], 'city': group['city'], 'label': group['name'] if same else f"{group['name']}, {group['city']}",
+            'lat': round(group['lat'] / group['count'], 6), 'lng': round(group['lng'] / group['count'], 6),
+            'count': group['count'], 'pincodes': sorted(group['pincodes']),
+        })
+    areas.sort(key=lambda a: (-a['count'], a['label'].lower()))
+    cache.set(AREAS_CACHE_KEY, areas, AREAS_CACHE_SECONDS)
+    return areas
+
+
+def service_areas(limit=12):
+    """The quick picks on the location sheet: the busiest areas that have care centers."""
+    return [{k: v for k, v in a.items() if k != 'pincodes'} for a in _area_directory()[:limit]]
+
+
+def search_places(text):
+    """Places for the search box on the location sheet.
+
+    Areas that have care centers are matched from our own data (name, city or pincode), so it works without Google.
+    When a Google key is set, real places from the Geocoding API are added below them."""
+    text = (text or '').strip()[:100]
+    enabled = geocoding.enabled()
+    if len(text) < 2:
+        return {'results': [], 'google_enabled': enabled}
+    needle = text.lower()
+    results = []
+    for area in _area_directory():
+        if needle in area['label'].lower() or any(p.startswith(text) for p in area['pincodes']):
+            results.append({'label': area['label'], 'address': f"{area['count']} care center{'s' if area['count'] != 1 else ''} here",
+                            'lat': area['lat'], 'lng': area['lng'], 'source': 'area'})
+        if len(results) >= 4:
+            break
+    seen = {r['label'].lower() for r in results}
+    for place in geocoding.search(text):
+        if place['label'].lower() not in seen:
+            seen.add(place['label'].lower())
+            results.append({**place, 'source': 'search'})
+    return {'results': results[:8], 'google_enabled': enabled}
+
+
 def label_for_coordinates(lat, lng):
-    nearest = min(POPULAR_AREAS, key=lambda a: haversine_km(lat, lng, a['lat'], a['lng']))
-    if haversine_km(lat, lng, nearest['lat'], nearest['lng']) <= 4:
-        return f"{nearest['name']}, Ahmedabad"
-    if haversine_km(lat, lng, *AHMEDABAD_CENTER) <= 40:
-        return 'Ahmedabad'
+    """A readable name for a pin. Google when it is set up, else the closest area with care centers, else a plain label."""
+    label = geocoding.reverse(lat, lng)
+    if label:
+        return label
+    areas = _area_directory()
+    if areas:
+        nearest = min(areas, key=lambda a: haversine_km(lat, lng, a['lat'], a['lng']))
+        if haversine_km(lat, lng, nearest['lat'], nearest['lng']) <= AREA_LABEL_RADIUS_KM:
+            return nearest['label']
     return 'Current location'
 
 

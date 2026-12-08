@@ -6,6 +6,7 @@
     overview: root.dataset.overviewUrl,
     location: root.dataset.locationUrl,
     areas: root.dataset.areasUrl,
+    places: root.dataset.placesUrl,
     search: root.dataset.searchUrl,
     respond: root.dataset.respondUrl
   };
@@ -27,6 +28,8 @@
     alert: document.getElementById('location-alert'),
     areaFilter: document.getElementById('area-filter'),
     areaList: document.getElementById('area-list'),
+    areaPopular: document.getElementById('area-popular'),
+    placeResults: document.getElementById('place-results'),
     toast: document.getElementById('ew-toast')
   };
   var state = { data: null, areas: [], areasLoaded: false };
@@ -250,14 +253,13 @@
     return true;
   }
 
+  // Quick picks: areas that have care centers, read from the care centers themselves.
   function renderAreas() {
-    var q = el.areaFilter.value.trim().toLowerCase();
     var current = state.data && state.data.location ? state.data.location.label : '';
-    var list = state.areas.filter(function (a) { return a.name.toLowerCase().indexOf(q) !== -1; });
-    el.areaList.innerHTML = list.length ? list.map(function (a, i) {
-      return '<button type="button" class="area-chip ' + (current.indexOf(a.name) === 0 ? 'is-selected' : '') + '" data-area="' + i + '">' + esc(a.name) + '</button>';
-    }).join('') : '<p class="text-muted mb-0">No matching area. Try the current location option above.</p>';
-    el.areaList._visible = list;
+    el.areaPopular.hidden = !state.areas.length;
+    el.areaList.innerHTML = state.areas.map(function (a, i) {
+      return '<button type="button" class="area-chip ' + (current === a.label ? 'is-selected' : '') + '" data-area="' + i + '">' + esc(a.label) + '</button>';
+    }).join('');
   }
 
   async function loadAreas() {
@@ -269,14 +271,71 @@
   el.areaList.addEventListener('click', function (event) {
     var chip = event.target.closest('[data-area]');
     if (!chip) return;
-    var area = el.areaList._visible[Number(chip.dataset.area)];
-    saveLocation(area.lat, area.lng, area.name + ', Ahmedabad', 'area');
+    var area = state.areas[Number(chip.dataset.area)];
+    saveLocation(area.lat, area.lng, area.label, 'area');
   });
-  el.areaFilter.addEventListener('input', renderAreas);
   el.sheet.addEventListener('show.bs.offcanvas', loadAreas);
 
+  // Search box: our own areas and pincodes first, then real places when Google is set up on the server.
+  var placeTimer, placeSeq = 0, places = [];
+
+  function showPlaces(html) {
+    el.placeResults.innerHTML = html;
+    el.placeResults.hidden = false;
+    el.areaFilter.setAttribute('aria-expanded', 'true');
+    el.areaPopular.hidden = true;
+  }
+
+  function resetPlaces() {
+    places = [];
+    el.placeResults.hidden = true;
+    el.placeResults.innerHTML = '';
+    el.areaFilter.setAttribute('aria-expanded', 'false');
+    el.areaPopular.hidden = !state.areas.length;
+  }
+
+  function renderPlaces(payload, query) {
+    places = payload.results;
+    if (!places.length) {
+      showPlaces('<div class="place-empty">No place found for &ldquo;' + esc(query) + '&rdquo;. Try the area name, a nearby landmark or a pincode' +
+        (payload.google_enabled ? '.' : ', or use your current location.') + '</div>');
+      return;
+    }
+    showPlaces(places.map(function (p, i) {
+      return '<button type="button" class="place-item" role="option" data-place="' + i + '">' +
+        '<span class="place-item__icon"><i class="bi ' + (p.source === 'area' ? 'bi-hospital' : 'bi-geo-alt') + '"></i></span>' +
+        '<span class="place-item__body"><strong>' + esc(p.label) + '</strong><small>' + esc(p.address) + '</small></span></button>';
+    }).join(''));
+  }
+
+  el.areaFilter.addEventListener('input', function () {
+    clearTimeout(placeTimer);
+    var q = el.areaFilter.value.trim();
+    if (q.length < 2) { placeSeq++; resetPlaces(); return; }
+    placeTimer = setTimeout(async function () {
+      var seq = ++placeSeq;
+      var result = await EW.api(urls.places + '?q=' + encodeURIComponent(q));
+      if (seq !== placeSeq) return;
+      if (result.success) renderPlaces(result.data, q);
+      else showSheetError(result.error || 'Could not search places. Please try again.');
+    }, 350);
+  });
+  el.areaFilter.addEventListener('keydown', function (event) {
+    if (event.key === 'Enter' && places.length) { event.preventDefault(); chooseNext(0); }
+    if (event.key === 'Escape' && el.areaFilter.value) { el.areaFilter.value = ''; resetPlaces(); }
+  });
+  el.placeResults.addEventListener('click', function (event) {
+    var item = event.target.closest('[data-place]');
+    if (item) chooseNext(Number(item.dataset.place));
+  });
+  function chooseNext(index) {
+    var p = places[index];
+    if (p) saveLocation(p.lat, p.lng, p.label, p.source);
+  }
+  el.sheet.addEventListener('hidden.bs.offcanvas', function () { el.areaFilter.value = ''; placeSeq++; resetPlaces(); });
+
   el.gps.addEventListener('click', function () {
-    if (!navigator.geolocation) { showSheetError('Your browser does not support location. Please pick an area below.'); return; }
+    if (!navigator.geolocation) { showSheetError('Your browser does not support location. Please search for your area below.'); return; }
     var text = el.gps.querySelector('span');
     var icon = el.gps.querySelector('i');
     el.gps.disabled = true;
@@ -285,7 +344,7 @@
     navigator.geolocation.getCurrentPosition(function (pos) {
       saveLocation(pos.coords.latitude, pos.coords.longitude, '', 'gps').finally(reset);
     }, function (err) {
-      showSheetError(err.code === 1 ? 'Location permission is off. Please pick an area below instead.' : 'We could not find your location. Please pick an area below.');
+      showSheetError(err.code === 1 ? 'Location permission is off. Please search for your area below instead.' : 'We could not find your location. Please search for your area below.');
       reset();
     }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
     function reset() {

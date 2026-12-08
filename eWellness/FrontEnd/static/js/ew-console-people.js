@@ -58,6 +58,8 @@
       { name: 'mobile', label: 'Mobile number', required: true, max: 10, value: u.mobile },
       { name: 'email', label: 'Email', type: 'email', value: u.email },
       { name: 'staff_role', label: 'Role', type: 'select', value: p.staff_role, options: opts.staff_roles },
+      { name: 'password', label: 'Admin login password', type: 'password', value: '',
+        placeholder: p.has_password ? 'Leave empty to keep the current password' : 'Optional. Empty means OTP login only' },
       { name: 'employee_code', label: 'Employee code', value: p.employee_code },
       { name: 'designation', label: 'Designation', value: p.designation },
       { name: 'department', label: 'Department', value: p.department },
@@ -113,6 +115,7 @@
       u.role === 'customer' ? ['Address', [p.address_line, p.city, p.state, p.pincode].filter(Boolean).join(', ')] : null,
       u.role === 'vendor' ? ['Vendor', u.extra] : null,
       u.role === 'staff' ? ['Staff role', u.extra] : null, u.role === 'staff' ? ['Designation', p.designation] : null, u.role === 'staff' ? ['Department', p.department] : null,
+      u.role === 'staff' ? ['Admin password login', p.has_password ? 'Password set' : 'Not set (OTP login only)'] : null,
     ]);
     if (p.internal_notes) h += '<div class="c-note"><b>Internal notes:</b> ' + esc(p.internal_notes) + '</div>';
     if (u.recent && u.recent.length) {

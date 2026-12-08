@@ -1,9 +1,11 @@
 import secrets
 import time
 from datetime import timedelta
+from functools import lru_cache
 
 from django.conf import settings
 from django.contrib.auth import login
+from django.contrib.auth.hashers import check_password, make_password
 from django.db import transaction
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -150,6 +152,79 @@ def verify_login_otp(request, mobile, code, full_name='', reset_passcode=False, 
 
 
     return user, created
+
+
+# ---------------------------------------------------------------------------
+# Admin (staff) password login
+# ---------------------------------------------------------------------------
+PASSWORD_MAX_FAILURES = 5
+PASSWORD_MAX_FAILURES_PER_IP = 20
+PASSWORD_LOCK_MINUTES = 15
+PASSWORD_MIN_LENGTH = 8
+WRONG_PASSWORD_REASONS = ('Wrong password', 'Unknown account')
+GENERIC_PASSWORD_ERROR = "Incorrect mobile number or password."
+
+
+@lru_cache(maxsize=1)
+def _dummy_hash():
+    return make_password('not-a-real-password')
+
+
+def validate_new_password(password, user=None):
+    """The rule for every password a staff member can be given."""
+    password = password or ''
+    if len(password) < PASSWORD_MIN_LENGTH:
+        raise ServiceError(f"The password must be at least {PASSWORD_MIN_LENGTH} characters.", 400)
+    if len(password) > 128:
+        raise ServiceError("The password must be 128 characters or fewer.", 400)
+    if not (any(c.isalpha() for c in password) and any(c.isdigit() for c in password)):
+        raise ServiceError("The password must contain at least one letter and one number.", 400)
+    if user is not None and user.contact_number and user.contact_number in password:
+        raise ServiceError("The password cannot contain the mobile number.", 400)
+
+
+def _password_failures(mobile, ip):
+    """Wrong attempts since the last successful password login, within the lock window."""
+    since = timezone.now() - timedelta(minutes=PASSWORD_LOCK_MINUTES)
+    last_ok = LoginHistory.objects.filter(
+        mobile=mobile, method=LoginHistory.METHOD_PASSWORD, success=True).order_by('-created_at').first()
+    if last_ok and last_ok.created_at > since:
+        since = last_ok.created_at
+    base = LoginHistory.objects.filter(
+        method=LoginHistory.METHOD_PASSWORD, success=False, failure_reason__in=WRONG_PASSWORD_REASONS, created_at__gte=since)
+    return base.filter(mobile=mobile).count(), (base.filter(ip_address=ip).count() if ip else 0)
+
+
+def login_with_password(request, mobile, password):
+    """Staff sign in with mobile + password, no OTP. Only staff accounts that have a password can use it."""
+    ip = get_client_ip(request)
+    by_mobile, by_ip = _password_failures(mobile, ip)
+    if by_mobile >= PASSWORD_MAX_FAILURES or by_ip >= PASSWORD_MAX_FAILURES_PER_IP:
+        raise ServiceError(f"Too many wrong attempts. Try again in {PASSWORD_LOCK_MINUTES} minutes, or log in with OTP.", 429, locked=True)
+
+    user = User.objects.filter(contact_number=mobile).first()
+    if user is None or user.role != User.ROLE_STAFF:
+        # Same work and the same answer as a wrong password, so this page does not reveal who is registered.
+        check_password(password, _dummy_hash())
+        _log_login(request, mobile, user=user, success=False, reason='Unknown account', method=LoginHistory.METHOD_PASSWORD)
+        raise ServiceError(GENERIC_PASSWORD_ERROR, 400)
+    if not user.has_usable_password():
+        raise ServiceError(
+            "A password has not been set for this account. Log in with a one time password instead.", 400, password_not_set=True)
+    if not user.check_password(password):
+        _log_login(request, mobile, user=user, success=False, reason='Wrong password', method=LoginHistory.METHOD_PASSWORD)
+        raise ServiceError(GENERIC_PASSWORD_ERROR, 400)
+    if not user.is_active:
+        raise ServiceError("This account is disabled. Please contact support.", 403)
+
+    user.last_login_ip = ip
+    user.save(update_fields=['last_login_ip', 'updated_at'])
+    login(request, user, backend='django.contrib.auth.backends.ModelBackend')
+    _log_login(request, mobile, user=user, method=LoginHistory.METHOD_PASSWORD)
+    ActivityLog.objects.create(
+        user=user, role=user.role, action='user_login', entity_type='User', entity_id=str(user.pk),
+        description='staff logged in with password', ip_address=ip, user_agent=_user_agent(request))
+    return user
 
 
 def serialize_session_user(user):

@@ -8,7 +8,7 @@ from . import services
 # Paths a customer may reach before entering the passcode. Payment links sign the owner in with
 # their own secret token, so the payment page and its api stay reachable.
 EXEMPT_PREFIXES = (
-    '/static/', '/media/', '/admin/', '/login/', '/logout/', '/passcode/',
+    '/static/', '/media/', '/admin/', '/login/', '/admin-login/', '/logout/', '/passcode/',
     '/auth-api/', '/payment-api/', '/pay/', '/not-accessible/', '/favicon',
 )
 

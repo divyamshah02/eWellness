@@ -237,3 +237,25 @@ a.c-kpi:hover { color: var(--ew-ink); transform: translateY(-2px); box-shadow: 0
   .c-queue__when { display: none; }
   .c-queue__tag { display: none; }
 }
+
+/* Toast. EW.toast is shared with the customer app, whose stylesheet the console does not load. */
+.ew-toast {
+  position: fixed; left: 50%; bottom: 1.5rem; z-index: 1100;
+  transform: translate(-50%, 20px); opacity: 0; pointer-events: none;
+  background: var(--ew-ink); color: #fff; padding: .7rem 1.1rem; border-radius: 12px; font-weight: 700; font-size: .9rem;
+  max-width: min(520px, calc(100vw - 2rem)); text-align: center; box-shadow: 0 10px 30px rgba(0, 0, 0, .25);
+  transition: opacity .2s ease, transform .2s ease;
+}
+.ew-toast.is-visible { opacity: 1; transform: translate(-50%, 0); }
+@media (min-width: 992px) { .ew-toast { margin-left: 126px; } }
+
+/* Bulk import: how to fill this file */
+.import-guide { border: 1px solid var(--ew-line); border-radius: 12px; background: var(--ew-bg); }
+.import-guide > summary { cursor: pointer; padding: .7rem 1rem; font-weight: 800; color: var(--ew-navy); list-style: none; display: flex; align-items: center; justify-content: space-between; }
+.import-guide > summary::-webkit-details-marker { display: none; }
+.import-guide > summary::after { content: '\F282'; font-family: 'bootstrap-icons'; transition: transform .15s ease; }
+.import-guide[open] > summary::after { transform: rotate(180deg); }
+.import-guide__body { padding: 0 1rem 1rem; }
+.import-guide__body h3 { font-size: .9rem; font-weight: 800; margin: 1rem 0 .4rem; color: var(--ew-navy); }
+.import-guide__body ol, .import-guide__body ul { margin: 0; padding-left: 1.2rem; line-height: 1.55; font-size: .9rem; }
+.import-guide__body li + li { margin-top: .25rem; }

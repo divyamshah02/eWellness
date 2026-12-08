@@ -1,5 +1,6 @@
 from functools import wraps
 
+from django.contrib.auth import update_session_auth_hash
 from django.http import HttpResponse
 from rest_framework import viewsets
 from rest_framework.decorators import action
@@ -232,7 +233,13 @@ class ConsolePeopleViewSet(ConsoleBaseViewSet):
 
     @staff_action(StaffProfile.PERM_CUSTOMERS, ('post',))
     def ep_update(self, request):
-        return success_response(people.update(request.user, _id(request, 'user_id'), request.data))
+        user_id = _id(request, 'user_id')
+        result = people.update(request.user, user_id, request.data)
+        if user_id == request.user.pk and request.data.get('password'):
+            # Changing your own password must not sign you out of this session.
+            request.user.refresh_from_db(fields=['password'])
+            update_session_auth_hash(request, request.user)
+        return success_response(result)
 
     @staff_action(StaffProfile.PERM_CUSTOMERS, ('post',), 'set-active')
     def set_active(self, request):
@@ -356,14 +363,18 @@ class ConsolePartnerViewSet(ConsoleBaseViewSet):
 
 
 class ConsoleImportViewSet(ConsoleBaseViewSet):
-    PERMS = {'vendors': StaffProfile.PERM_VENDORS, 'customers': StaffProfile.PERM_CUSTOMERS}
+    PERMS = {'vendors': StaffProfile.PERM_VENDORS, 'customers': StaffProfile.PERM_CUSTOMERS, 'tests': StaffProfile.PERM_VENDORS}
 
     def _kind(self, request):
         kind = request.query_params.get('kind') or request.data.get('kind')
         if kind not in self.PERMS:
-            raise ServiceError("Choose what to import: vendors or customers.")
+            raise ServiceError("Choose what to import: vendors, customers or tests.")
         common.require_permission(request.user, self.PERMS[kind])
         return kind
+
+    @staff_action(None)
+    def guide(self, request):
+        return success_response(imports.guide(self._kind(request)))
 
     @staff_action(None)
     def template(self, request):
