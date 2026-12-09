@@ -40,7 +40,8 @@ class AuthViewSet(viewsets.ViewSet):
         user = services.login_with_password(request, data['mobile'], data['password'])
         user_data = services.serialize_session_user(user)
         return success_response({
-            'user': user_data, 'redirect_url': services.safe_next_url(request, data['next'], user_data['home_url'])})
+            'user': user_data,
+            'redirect_url': services.safe_next_url(request, data['next'], user_data['home_url'], user_id=user.user_id)})
 
     @action(detail=False, methods=['post'], url_path='verify-otp')
     @handle_exceptions

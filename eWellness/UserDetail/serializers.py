@@ -8,7 +8,7 @@ class MobileField(serializers.CharField):
 
     def to_internal_value(self, data):
         mobile = normalize_mobile(super().to_internal_value(data))
-        if len(mobile) != 10 or mobile[0] not in '6789':
+        if len(mobile) != 10 or not mobile.isdigit():
             raise serializers.ValidationError("Enter a valid 10 digit mobile number.")
         return mobile
 

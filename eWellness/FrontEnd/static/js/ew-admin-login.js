@@ -31,7 +31,7 @@
     if (digits.length > 10 && digits.charAt(0) === '0') digits = digits.slice(1);
     return digits.slice(0, 10);
   }
-  function mobileValid() { return /^[6-9]\d{9}$/.test(cleanMobile()); }
+  function mobileValid() { return /^\d{10}$/.test(cleanMobile()); }
   function ready() { return mobileValid() && passwordInput.value.length > 0; }
 
   function setLoading(loading) {

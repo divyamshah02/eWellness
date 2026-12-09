@@ -120,7 +120,7 @@ def label_of(pairs, value):
 
 def clean_mobile(value):
     digits = re.sub(r'\D', '', str(value or ''))[-10:]
-    if not re.fullmatch(r'[6-9]\d{9}', digits):
+    if not re.fullmatch(r'\d{10}', digits):
         raise ServiceError("Please enter a valid 10 digit mobile number.")
     return digits
 

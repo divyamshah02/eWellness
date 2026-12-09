@@ -72,7 +72,7 @@ VENDOR_SAMPLES = [
 CUSTOMER_COLUMNS = [
     ('first_name', 'First name', True, ''),
     ('last_name', 'Last name', False, ''),
-    ('mobile', 'Mobile', True, '10 digit mobile, starts with 6 to 9'),
+    ('mobile', 'Mobile', True, '10 digit mobile number'),
     ('email', 'Email', False, ''),
     ('date_of_birth', 'Date of birth', False, 'YYYY-MM-DD, for example 1990-04-18'),
     ('gender', 'Gender', False, 'male, female or other'),
@@ -167,7 +167,7 @@ GUIDES = {
             'Choose Import. Rows that passed are saved; skipped rows are not, so you can fix them and upload only those.',
         ],
         'tips': [
-            'Mobile numbers are 10 digits and start with 6 to 9. Do not add +91 or spaces.',
+            'Mobile numbers are exactly 10 digits. Do not add +91 or spaces.',
             'GSTIN has 15 characters, PAN has 10 and IFSC has 11. Leave them empty if the vendor does not have one.',
             'Latitude and longitude decide who sees the vendor nearby. Leave them empty to add them later in the console.',
         ],
@@ -230,7 +230,7 @@ FIXES = [
     ('already exists for this vendor', 'This test is already in the catalog. Remove the row, or edit it in Vendors and tests.'),
     ('external id', 'Use a different External ID for each test of this vendor, or leave it empty.'),
     ('test name is required', 'Fill the Test name for this row.'),
-    ('valid 10 digit mobile', 'Use 10 digits starting with 6 to 9. Remove +91, spaces and dashes.'),
+    ('valid 10 digit mobile', 'Use exactly 10 digits. Remove +91, spaces and dashes.'),
     ('already exists', 'This mobile number is already registered. Remove the row or use a different number.'),
     ('unknown branch', 'Use a Branch code from the Allowed values sheet, or leave it empty.'),
     ('gender', 'Type male, female or other, or leave it empty.'),
