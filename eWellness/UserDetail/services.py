@@ -11,11 +11,12 @@ from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 
 from Core.models import ActivityLog, PlatformSetting
+from .models import CustomerProfile, LoginHistory, OTPVerification, User
+
 from utils.exceptions import ServiceError
 from utils.helpers import get_client_ip, mask_mobile
 from utils.roles import home_url_for
-
-from .models import CustomerProfile, LoginHistory, OTPVerification, User
+from urllib.parse import urlencode
 
 OTP_LENGTH = 6
 RESEND_COOLDOWN_SECONDS = 30
@@ -246,12 +247,19 @@ PASSCODE_MAX_ATTEMPTS = 5
 PASSCODE_LOCK_MINUTES = 15
 
 
-def safe_next_url(request, next_url, default):
-    """Only same-site relative paths are allowed as a redirect target."""
+# def safe_next_url(request, next_url, default):
+#     """Only same-site relative paths are allowed as a redirect target."""
+#     ok = bool(next_url) and next_url.startswith('/') and not next_url.startswith('//') \
+#         and url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()})
+#     return next_url if ok else default
+
+
+def safe_next_url(request, next_url, default, user_id=""):
     ok = bool(next_url) and next_url.startswith('/') and not next_url.startswith('//') \
         and url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()})
-    return next_url if ok else default
 
+    url = next_url if ok else default
+    return f"{url}{'&' if '?' in url else '?'}{urlencode({'user_id': user_id})}"
 
 def mark_passcode_verified(request, user):
     request.session[PASSCODE_SESSION_KEY] = {'uid': user.pk, 'at': int(time.time())}

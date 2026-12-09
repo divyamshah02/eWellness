@@ -54,7 +54,7 @@ class AuthViewSet(viewsets.ViewSet):
             request, data['mobile'], data['otp'], data['name'], data['reset_passcode'], data['email'])
 
         user_data = services.serialize_session_user(user)
-        user_data['redirect_url'] = services.safe_next_url(request, data['next'], user_data['home_url'])
+        user_data['redirect_url'] = services.safe_next_url(request, data['next'], user_data['home_url'],  user_id=user.user_id)
         if user.role == 'customer' and not user.has_passcode:
             # Brand new customers (and anyone resetting a forgotten passcode) create a 4 digit passcode first.
             user_data['redirect_url'] = '/passcode/?next=' + quote(user_data['redirect_url'])
