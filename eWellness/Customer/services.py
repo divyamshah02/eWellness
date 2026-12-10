@@ -1,4 +1,5 @@
 import math
+import re
 from decimal import Decimal
 
 from django.core.cache import cache
@@ -95,15 +96,26 @@ def search_places(text):
     if len(text) < 2:
         return {'results': [], 'google_enabled': enabled}
     needle = text.lower()
+    digits = re.sub(r'\s+', '', text)
+    by_pincode = digits.isdigit()
     results = []
-    for area in _area_directory():
-        if needle in area['label'].lower() or any(p.startswith(text) for p in area['pincodes']):
-            results.append({'label': area['label'], 'address': f"{area['count']} care center{'s' if area['count'] != 1 else ''} here",
-                            'lat': area['lat'], 'lng': area['lng'], 'source': 'area'})
-        if len(results) >= 4:
-            break
+    if not by_pincode or len(digits) >= 3:
+        for area in _area_directory():
+            matched_pins = [p for p in area['pincodes'] if p.startswith(digits)] if by_pincode else []
+            if by_pincode and not matched_pins:
+                continue
+            if not by_pincode and needle not in area['label'].lower():
+                continue
+            count = f"{area['count']} care center{'s' if area['count'] != 1 else ''} here"
+            results.append({
+                'label': area['label'], 'address': f"{matched_pins[0]} - {count}" if matched_pins else count,
+                'lat': area['lat'], 'lng': area['lng'], 'source': 'area'})
+            if len(results) >= 4:
+                break
     seen = {r['label'].lower() for r in results}
-    for place in geocoding.search(text):
+    # A half typed pincode is not worth a Google request; ask once all 6 digits are in.
+    ask_google = not by_pincode or bool(geocoding.pincode_of(text))
+    for place in (geocoding.search(text) if ask_google else []):
         if place['label'].lower() not in seen:
             seen.add(place['label'].lower())
             results.append({**place, 'source': 'search'})
@@ -493,6 +505,43 @@ def build_overview(request):
     return payload
 
 
+PINCODE_NEARBY_KM = 8
+
+
+def _vendor_hit(vendor, origin, note=''):
+    item = serialize_vendor(vendor, origin)
+    return {
+        'type': 'vendor', 'id': item['id'], 'vendor_id': item['id'], 'title': item['name'],
+        'subtitle': f"{item['category_label']} \u00b7 {item['area']}{note}", 'distance_km': item['distance_km'], 'price': None,
+    }
+
+
+def _search_by_pincode(query, digits, origin):
+    """Care centers in a pincode first, then (once all 6 digits are typed) the ones close to that pincode.
+
+    The centre of a pincode is the average of its care centers, or Google's answer when no care center has that pincode."""
+    payload = {'query': query, 'pincode': digits, 'results': []}
+    if len(digits) < 3:
+        return payload
+    inside = list(_live_vendors().filter(pincode__startswith=digits).order_by('display_order', 'name')[:8])
+    results = [_vendor_hit(v, origin, f' \u00b7 {v.pincode}') for v in inside]
+
+    full = geocoding.pincode_of(digits)
+    if full:
+        if inside:
+            centre = (sum(float(v.latitude) for v in inside) / len(inside), sum(float(v.longitude) for v in inside) / len(inside))
+        else:
+            found = geocoding.search(full, limit=1)
+            centre = (found[0]['lat'], found[0]['lng']) if found else None
+        if centre:
+            taken = {v.id for v in inside}
+            for vendor in nearby_vendors(centre, PINCODE_NEARBY_KM, limit=8):
+                if vendor.id not in taken:
+                    results.append(_vendor_hit(vendor, origin, f' \u00b7 Near {full}'))
+    payload['results'] = results[:12]
+    return payload
+
+
 def search(request, query):
     query = (query or '').strip()
     if len(query) < 2:
@@ -500,6 +549,10 @@ def search(request, query):
 
     location = get_session_location(request)
     origin = (location['lat'], location['lng']) if location else None
+
+    digits = re.sub(r'\s+', '', query)
+    if digits.isdigit():
+        return _search_by_pincode(query, digits, origin)
 
     vendors = (
         _live_vendors().filter(

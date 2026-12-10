@@ -5,6 +5,7 @@ rounded to about 100 m) so repeated typing and repeated visits do not cost extra
 import hashlib
 import json
 import logging
+import re
 import urllib.parse
 import urllib.request
 
@@ -66,11 +67,32 @@ def short_label(result):
     return label[:120]
 
 
+def pincode_of(text):
+    """The 6 digit Indian pincode in what the customer typed ('380015' or '380 015'), else an empty string."""
+    compact = re.sub(r'\s+', '', text or '')
+    return compact if re.fullmatch(r'[1-9]\d{5}', compact) else ''
+
+
 def search(text, limit=5):
     """Places matching an area, locality, landmark or pincode typed by the customer."""
     text = (text or '').strip()[:100]
     if not enabled() or len(text) < 3:
         return []
+    pincode = pincode_of(text)
+    if pincode:
+        # The postal_code component is Google's exact pincode lookup; plain text can match a street number instead.
+        results = _cached('pincode', pincode, {'components': f'postal_code:{pincode}|country:{COUNTRY}', 'region': COUNTRY.lower()})
+        found = []
+        for result in results[:1]:
+            point = result.get('geometry', {}).get('location') or {}
+            if 'lat' in point and 'lng' in point:
+                place = short_label(result)
+                found.append({
+                    'label': f'{place} - {pincode}' if place else f'Pincode {pincode}',
+                    'address': result.get('formatted_address', ''),
+                    'lat': round(point['lat'], 6), 'lng': round(point['lng'], 6),
+                })
+        return found
     results = _cached('search', text.lower(), {'address': text, 'components': f'country:{COUNTRY}', 'region': COUNTRY.lower()})
     found = []
     for result in results[:limit]:

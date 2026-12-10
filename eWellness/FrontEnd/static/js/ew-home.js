@@ -297,8 +297,18 @@
   function renderPlaces(payload, query) {
     places = payload.results;
     if (!places.length) {
-      showPlaces('<div class="place-empty">No place found for &ldquo;' + esc(query) + '&rdquo;. Try the area name, a nearby landmark or a pincode' +
-        (payload.google_enabled ? '.' : ', or use your current location.') + '</div>');
+      var digits = query.replace(/\s+/g, '');
+      var message;
+      if (/^\d+$/.test(digits) && digits.length < 6) {
+        message = 'Keep typing: a pincode has 6 digits.';
+      } else if (/^\d+$/.test(digits)) {
+        message = 'No place found for pincode ' + esc(digits) + '. Check the pincode, or search by area name' +
+          (payload.google_enabled ? '.' : ' or use your current location.');
+      } else {
+        message = 'No place found for &ldquo;' + esc(query) + '&rdquo;. Try the area name, a nearby landmark or a pincode' +
+          (payload.google_enabled ? '.' : ', or use your current location.');
+      }
+      showPlaces('<div class="place-empty">' + message + '</div>');
       return;
     }
     showPlaces(places.map(function (p, i) {
@@ -363,6 +373,14 @@
     el.searchInput.setAttribute('aria-expanded', 'false');
   }
 
+  function emptyMessage(payload) {
+    if (payload.pincode) {
+      if (payload.pincode.length < 6) return 'Keep typing: a pincode has 6 digits.';
+      return 'No care centers found in or near pincode ' + esc(payload.pincode) + ' yet.';
+    }
+    return 'Nothing found for &ldquo;' + esc(payload.query) + '&rdquo;';
+  }
+
   function renderResults(payload) {
     var results = payload.results;
     el.searchResults.innerHTML = results.length ? results.map(function (r) {
@@ -371,7 +389,7 @@
         '<span class="search-item__icon"><i class="bi ' + (r.type === 'vendor' ? 'bi-hospital' : 'bi-clipboard2-pulse') + '"></i></span>' +
         '<span class="search-item__body"><strong>' + esc(r.title) + '</strong><small>' + esc(r.subtitle) + (r.distance_km != null ? ' &middot; ' + km(r.distance_km) : '') + '</small></span>' +
         (r.price != null ? '<span class="search-item__price">' + rupee(r.price) + '</span>' : '') + '</a>';
-    }).join('') : '<div class="search-empty">Nothing found for &ldquo;' + esc(payload.query) + '&rdquo;</div>';
+    }).join('') : '<div class="search-empty">' + emptyMessage(payload) + '</div>';
     el.searchResults.hidden = false;
     el.searchInput.setAttribute('aria-expanded', 'true');
   }
