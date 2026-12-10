@@ -33,7 +33,8 @@
     });
   }
 
-  const openedInTab = new URLSearchParams(window.location.search).get('open_tab') === 'true';
+  // open_tab=true stays on the link, but the page only behaves as a separate tab while EW.OPEN_NEW_TAB is on (ew-api.js).
+  const openedInTab = EW.OPEN_NEW_TAB && new URLSearchParams(window.location.search).get('open_tab') === 'true';
 
   function finish(redirect) {
     clearInterval(interval);

@@ -58,7 +58,7 @@
       out.push('<div class="detail-row"><i class="bi bi-patch-check"></i><div><small>Your registration &middot; ' + esc(r.ref) + '</small><strong>' +
         esc(r.status_label) + ' &middot; ' + esc(r.participants) + ' ' + (r.participants > 1 ? 'people' : 'person') +
         (r.payment_status === 'paid' ? ' &middot; Paid ' + EW.rupee(r.amount) : '') + '</strong></div></div>');
-      if (r.pay_url) out.push('<a class="btn btn-ew btn-ew-lg" data-pay-link href="' + esc(r.pay_url) + '" target="_blank" rel="noopener">Pay ' + EW.rupee(r.amount) + ' to confirm</a>');
+      if (r.pay_url) out.push('<a class="btn btn-ew btn-ew-lg" data-pay-link href="' + esc(r.pay_url) + '"' + (EW.OPEN_NEW_TAB ? ' target="_blank" rel="noopener"' : '') + '>Pay ' + EW.rupee(r.amount) + ' to confirm</a>');
       if (r.can_cancel) out.push('<button type="button" class="btn btn-ew-outline btn-ew-lg" data-cancel="' + r.id + '">Cancel registration</button>');
       return out.join('');
     }

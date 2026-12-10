@@ -39,7 +39,14 @@ EW.api = async function (url, options) {
   return json;
 };
 
-// Payment opens in its own tab. The original tab follows along once the payment is confirmed.
+// PAYMENT TAB SWITCH. This is the only place to change it.
+//   false: payment opens in the same tab, and the customer lands on the confirmation page in that tab.
+//   true:  payment opens in a new tab; the tab that started the booking follows along once it is paid, and the
+//          payment tab closes itself (ew-pay.js reads this same value).
+// The open_tab=true query parameter and the payment token are sent either way.
+EW.OPEN_NEW_TAB = false;
+
+// The original tab follows along once the payment is confirmed (only when EW.OPEN_NEW_TAB is on).
 EW.payUrl = function (url) {
   if (!url) return url;
   const target = new URL(url, window.location.origin);
@@ -48,14 +55,21 @@ EW.payUrl = function (url) {
 };
 
 // Call this straight from the click, before any await, so the browser does not treat the tab as a blocked popup.
+// Same tab mode needs no reserved tab, so this returns null and nothing is opened.
 EW.reserveTab = function () {
+  if (!EW.OPEN_NEW_TAB) return null;
   const tab = window.open('', '_blank');
   if (tab) { try { tab.opener = null; } catch (ignored) { /* cross origin */ } }
   return tab;
 };
 
+// Returns true only when the payment really opened in a new tab (callers use it to show the "new tab" hint).
 EW.goToPayment = function (url, tab) {
   const target = EW.payUrl(url);
+  if (!EW.OPEN_NEW_TAB) {
+    window.location.href = target;
+    return false;
+  }
   EW.awaitingPayment = true;
   if (tab && !tab.closed) {
     tab.location.href = target;
